@@ -26,7 +26,7 @@ async function bundle(entry, name) {
       assert.equal(variant.price.currencyCode, 'GHS');
     }
   }
-  for (const handle of ['king-jesus-tee', 'word-piece']) {
+  for (const handle of ['word-piece']) {
     const product = await api.fetchProductByHandle(handle);
     assert.deepEqual(product.options.find(o => o.name === 'Color').values, ['Black', 'White']);
     assert.equal(product.variants.edges.length, 10);
@@ -34,6 +34,10 @@ async function bundle(entry, name) {
       assert.equal(product.variants.edges.filter(v => v.node.selectedOptions.some(o => o.value === color) && v.node.selectedOptions.some(o => o.value === size)).length, 1);
     }
   }
+  const kingOnlyBlack = await api.fetchProductByHandle('king-jesus-tee');
+  assert.deepEqual(kingOnlyBlack.options.find(o => o.name === 'Color').values, ['Black']);
+  assert.equal(kingOnlyBlack.variants.edges.length, 5);
+  assert.ok(kingOnlyBlack.variants.edges.every(v => v.node.selectedOptions.some(o => o.name === 'Color' && o.value === 'Black')));
   const purpose = await api.fetchProductByHandle('purpose-life-tee');
   assert.deepEqual(purpose.options.find(o => o.name === 'Color').values, ['White']);
   assert.ok(purpose.tags.includes('new'));
@@ -45,21 +49,22 @@ async function bundle(entry, name) {
   for (const handle of ['beauty-for-ashes-tee', 'jesus-is-lord-tee', 'thy-grace-cap', 'trusting-god-tee', 'more-than-gold-tee']) {
     assert.equal(await api.fetchProductByHandle(handle), null);
   }
-  const king = items[0].node;
-  const blackM = king.variants.edges.find(v => v.node.title === 'Black / M').node;
-  const whiteXL = king.variants.edges.find(v => v.node.title === 'White / XL').node;
-  const cartItem = v => ({ product: { node: king }, variantId: v.id, variantTitle: v.title, price: v.price, quantity: 1, selectedOptions: v.selectedOptions });
-  const removedItem = { ...cartItem(blackM), product: { node: { ...king, handle: 'thy-grace-cap' } } };
-  const initial = { state: { items: [removedItem, cartItem(blackM)] }, version: 0 };
+  const word = items[1].node;
+  const blackM = word.variants.edges.find(v => v.node.title === 'Black / M').node;
+  const whiteXL = word.variants.edges.find(v => v.node.title === 'White / XL').node;
+  const cartItem = v => ({ product: { node: word }, variantId: v.id, variantTitle: v.title, price: v.price, quantity: 1, selectedOptions: v.selectedOptions });
+  const removedItem = { ...cartItem(blackM), product: { node: { ...word, handle: 'thy-grace-cap' } } };
+  const obsoleteWhiteKing = { ...cartItem(whiteXL), product: { node: kingOnlyBlack }, variantId: 'demo-variant-demo-king-jesus-tee-white-XL' };
+  const initial = { state: { items: [removedItem, obsoleteWhiteKing, cartItem(blackM)] }, version: 0 };
   global.localStorage = { getItem: () => JSON.stringify(initial), setItem: () => {}, removeItem: () => {} };
   const { useCartStore } = await bundle('src/stores/cartStore.ts', 'cart-check');
   assert.equal(useCartStore.getState().items.length, 1);
   useCartStore.getState().addItem(cartItem(whiteXL));
   assert.equal(useCartStore.getState().items.length, 2);
-  assert.equal(useCartStore.getState().getTotalPrice(), 800);
+  assert.equal(useCartStore.getState().getTotalPrice(), 600);
   assert.equal(useCartStore.getState().items[1].variantTitle, 'White / XL');
   assert.deepEqual(useCartStore.getState().items[1].selectedOptions, whiteXL.selectedOptions);
   useCartStore.getState().addItem(removedItem);
   assert.equal(useCartStore.getState().items.length, 2);
-  console.log('PASS: 3-product catalogue, exact asset paths/order, prices, new drop, 25 size/colour variants, search exclusions and cart reconciliation.');
+  console.log('PASS: 3-product catalogue, exact asset paths/order, prices, new drop, 20 size/colour variants, search exclusions and cart reconciliation.');
 })().catch(error => { console.error(error); process.exit(1); });

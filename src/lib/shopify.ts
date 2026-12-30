@@ -75,9 +75,9 @@ const image = (url: string, altText: string) => ({ node: { url, altText } });
 const DEMO_PRODUCTS: ShopifyProduct[] = [
   { node: demoProductNode({
     id: "demo-king-jesus-tee", title: "King Jesus Tee", handle: "king-jesus-tee",
-    description: "King Jesus Tee with crown artwork on the back and a minimal chest print. Available in Black and White, in sizes M to 3XL.",
+    description: "King Jesus Tee with crown artwork on the back and a minimal chest print. Available in Black, in sizes M to 3XL.",
     images: { edges: [image("/products/current/king-jesus-black-back.webp", "King Jesus Tee, Black, back"), image("/products/current/king-jesus-black-front.webp", "King Jesus Tee, Black, front")] },
-    tags: ["white-photo-pending"], options: teeOptions(["Black", "White"]),
+    options: teeOptions(["Black"]),
     priceRange: { minVariantPrice: { amount: "400", currencyCode: "GHS" } },
   }) },
   { node: demoProductNode({
