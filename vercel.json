@@ -4,6 +4,17 @@
   "framework": "vite",
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "thygracemerch.vercel.app"
+        }
+      ],
+      "destination": "https://thygracemerch.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {
