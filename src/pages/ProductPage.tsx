@@ -142,6 +142,7 @@ export default function ProductPage() {
 
   // If no images match the color filter, show all images
   const images = filteredImages.length > 0 ? filteredImages : allImages;
+  const showingOtherColor = Boolean(selectedColor && filteredImages.length === 0 && allImages.length > 0);
 
   // Color mapping for visual swatches
   const getColorStyle = (color: string): React.CSSProperties => {
@@ -182,6 +183,8 @@ export default function ProductPage() {
 
     if (matchingVariant) {
       setSelectedVariant(matchingVariant.node.id);
+      setLightboxIndex(0);
+      setLightboxOpen(false);
     }
   };
 
@@ -209,6 +212,7 @@ export default function ProductPage() {
           <div className="order-2 lg:order-1 lg:h-[calc(100vh-4rem)] lg:sticky lg:top-16">
             <div className="h-full flex flex-col justify-center">
               <h1 className="text-sm mb-1">{product.title}</h1>
+              {product.tags.includes('new') && <p className="text-xs text-[#285c39] mb-3">New drop</p>}
               <p className="text-sm text-muted-foreground mb-8">
                 {currentVariant && (formatPrice(currentVariant.price.amount, currentVariant.price.currencyCode))}
               </p>
@@ -281,6 +285,7 @@ export default function ProductPage() {
 
           {/* Center Column - Images */}
           <div className="order-1 lg:order-2 space-y-2">
+            {showingOtherColor && <p className="text-xs text-muted-foreground normal-case py-2" role="status">Black colour shown. {selectedColor} product photos coming soon.</p>}
             {images.length > 0 ? (
               images.map((img, index) => (
                 <div
@@ -341,6 +346,8 @@ export default function ProductPage() {
                           }`}
                           style={getColorStyle(color)}
                           title={color}
+                          type="button"
+                          aria-pressed={isSelected}
                         >
                           <span className="sr-only">{color}</span>
                         </button>
@@ -363,7 +370,8 @@ export default function ProductPage() {
                     <SelectContent className="bg-background border-border rounded-none">
                       {sizeOption.values.map((size) => {
                         const matchingVariant = product.variants.edges.find(v =>
-                          v.node.selectedOptions.some(o => o.name.toLowerCase() === 'size' && o.value === size)
+                          v.node.selectedOptions.some(o => o.name.toLowerCase() === 'size' && o.value === size) &&
+                          (!selectedColor || v.node.selectedOptions.some(o => o.name.toLowerCase() === 'color' && o.value === selectedColor))
                         );
                         const available = matchingVariant?.node.availableForSale ?? false;
 
@@ -423,7 +431,8 @@ export default function ProductPage() {
               <SelectContent className="bg-background border-border rounded-none">
                 {sizeOption.values.map((size) => {
                   const matchingVariant = product.variants.edges.find(v =>
-                    v.node.selectedOptions.some(o => o.name.toLowerCase() === 'size' && o.value === size)
+                    v.node.selectedOptions.some(o => o.name.toLowerCase() === 'size' && o.value === size) &&
+                          (!selectedColor || v.node.selectedOptions.some(o => o.name.toLowerCase() === 'color' && o.value === selectedColor))
                   );
                   const available = matchingVariant?.node.availableForSale ?? false;
 

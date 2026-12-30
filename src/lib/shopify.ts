@@ -66,64 +66,32 @@ function demoProductNode(partial: Partial<DemoProductNode> & Pick<DemoProductNod
   };
 }
 
-// Client-confirmed catalogue, 23 November 2026. Quantities and Paystack setup remain pending.
-// These local prices do not overwrite an externally connected Shopify catalogue.
+// Client-approved current collection. Other product assets remain preserved in the repository.
+export const STOREFRONT_PRODUCT_HANDLES = ['king-jesus-tee', 'word-piece', 'purpose-life-tee'];
+export const isStorefrontProduct = (handle: string) => STOREFRONT_PRODUCT_HANDLES.includes(handle);
 const teeSizes = ["M", "L", "XL", "2XL", "3XL"];
-const teeOptions = [{ name: "Color", values: ["Black"] }, { name: "Size", values: teeSizes }];
+const teeOptions = (colors: string[]) => [{ name: "Color", values: colors }, { name: "Size", values: teeSizes }];
 const image = (url: string, altText: string) => ({ node: { url, altText } });
 const DEMO_PRODUCTS: ShopifyProduct[] = [
   { node: demoProductNode({
-    id: "demo-beauty-for-ashes-tee", title: "Beauty for Ashes Tee", handle: "beauty-for-ashes-tee",
-    description: "Faith-inspired black tee with the original Beauty for Ashes chest graphic. Available in M to 3XL.",
-    images: { edges: [image("/hero-merch/beauty.webp", "Beauty for Ashes Tee, front")] },
-    options: teeOptions, priceRange: { minVariantPrice: { amount: "300", currencyCode: "GHS" } },
-  }) },
-  { node: demoProductNode({
-    id: "demo-jesus-is-lord-tee", title: "Jesus is Lord Tee", handle: "jesus-is-lord-tee",
-    description: "Original LORD emblem tee. Available in M to 3XL.",
-    images: { edges: [image("/hero-merch/lord.webp", "Jesus is Lord Tee, black front"), image("/hero-merch/lord-back.webp", "Jesus is Lord Tee, black back")] },
-    options: teeOptions, priceRange: { minVariantPrice: { amount: "300", currencyCode: "GHS" } },
-  }) },
-  { node: demoProductNode({
-    id: "demo-thy-grace-cap", title: "Thy-grace Cap", handle: "thy-grace-cap",
-    description: "White and green THY-GRACE cap featuring the original brand artwork.",
-    images: { edges: [image("/hero-merch/cap.webp", "White and green Thy-grace Cap")] },
-    options: [{ name: "Color", values: ["White / Green"] }, { name: "Size", values: ["One Size"] }],
-    variants: { edges: [{ node: {
-      id: "demo-variant-thy-grace-cap-one-size", title: "White / Green / One Size",
-      price: { amount: "150", currencyCode: "GHS" }, availableForSale: true,
-      selectedOptions: [{ name: "Color", value: "White / Green" }, { name: "Size", value: "One Size" }],
-    } }] },
-    priceRange: { minVariantPrice: { amount: "150", currencyCode: "GHS" } },
-  }) },
-  { node: demoProductNode({
-    id: "demo-trusting-god-tee", title: "Trusting God Tee", handle: "trusting-god-tee",
-    description: "Black tee with the original orange flower artwork and a message of trusting God. Available in M to 3XL.",
-    images: { edges: [image("/hero-merch/god.webp", "Trusting God Tee, black front"), image("/hero-merch/trusting-back.webp", "Trusting God Tee, black back")] },
-    options: teeOptions, priceRange: { minVariantPrice: { amount: "400", currencyCode: "GHS" } },
-  }) },
-  { node: demoProductNode({
     id: "demo-king-jesus-tee", title: "King Jesus Tee", handle: "king-jesus-tee",
-    description: "King Jesus Tee featuring the original crown and King Jesus artwork. Available in M to 3XL.",
-    images: { edges: [image("/hero-merch/king-jesus-back.webp", "King Jesus Tee, black back"), image("/hero-merch/king-jesus-front.webp", "King Jesus Tee, black front")] },
-    options: teeOptions, priceRange: { minVariantPrice: { amount: "400", currencyCode: "GHS" } },
+    description: "King Jesus Tee with crown artwork on the back and a minimal chest print. Available in Black and White, in sizes M to 3XL.",
+    images: { edges: [image("/products/current/king-jesus-black-back.webp", "King Jesus Tee, Black, back"), image("/products/current/king-jesus-black-front.webp", "King Jesus Tee, Black, front")] },
+    tags: ["white-photo-pending"], options: teeOptions(["Black", "White"]),
+    priceRange: { minVariantPrice: { amount: "400", currencyCode: "GHS" } },
   }) },
   { node: demoProductNode({
     id: "demo-word-piece", title: "WORD Piece", handle: "word-piece",
-    description: "WORD Piece tee. Available in M to 3XL. Product photography will be added soon.",
-    images: { edges: [] }, tags: ["photo-pending"], options: teeOptions,
+    description: "The WORD Piece features the original orange and white graphic on the back and a small chest emblem. Available in Black and White, in sizes M to 3XL.",
+    images: { edges: [image("/products/current/word-black-back.webp", "WORD Piece, Black, back"), image("/products/current/word-black-front.webp", "WORD Piece, Black, front")] },
+    tags: ["white-photo-pending"], options: teeOptions(["Black", "White"]),
     priceRange: { minVariantPrice: { amount: "300", currencyCode: "GHS" } },
   }) },
   { node: demoProductNode({
-    id: "demo-more-than-gold-tee", title: "More than GOLD Tee", handle: "more-than-gold-tee",
-    description: "Faith statement tee inspired by Acts 3:6, with its original gold lettering. Available in M to 3XL.",
-    images: { edges: [image("/hero-merch/gold.webp", "More than GOLD Tee, black back"), image("/hero-merch/gold-back.webp", "More than GOLD Tee, black front")] },
-    options: teeOptions, priceRange: { minVariantPrice: { amount: "500", currencyCode: "GHS" } },
-  }) },
-  { node: demoProductNode({
-    id: "demo-purpose-life-tee", title: "Purpose Life Tee", handle: "purpose-life-tee",
-    description: "Our next drop: Purpose Life Tee. Coming soon in M to 3XL. Back photography will be added soon.",
-    images: { edges: [] }, tags: ["coming-soon", "photo-pending"], availableForSale: false, options: teeOptions,
+    id: "demo-purpose-life-tee", title: "Purpose Tee", handle: "purpose-life-tee",
+    description: "Our new drop. A white tee with the Called According to His Purpose telephone artwork on the back and Romans 8 VRS 28 on the front. Available in sizes M to 3XL.",
+    images: { edges: [image("/products/current/purpose-white-back.webp", "Purpose Tee, White, back"), image("/products/current/purpose-white-front.webp", "Purpose Tee, White, front")] },
+    tags: ["new"], options: teeOptions(["White"]), availableForSale: true,
     priceRange: { minVariantPrice: { amount: "400", currencyCode: "GHS" } },
   }) },
 ];
@@ -141,7 +109,7 @@ const DEMO_COLLECTION_PRODUCTS: Record<string, string[]> = {
 // Kept for compatibility with existing data utilities; the standalone collections routes
 // now redirect to Shop, so there is no separate Collections page.
 const DEMO_COLLECTIONS: ShopifyCollection[] = [
-  { node: { id: "demo-collection-frontpage", title: "Shop", handle: "frontpage", description: "WEAR THE MESSAGE, Live the word.", image: { url: "/hero-merch/beauty.webp", altText: "Beauty For Ashes tee" } } },
+  { node: { id: "demo-collection-frontpage", title: "Shop", handle: "frontpage", description: "WEAR THE MESSAGE, Live the word.", image: { url: "/products/current/king-jesus-black-back.webp", altText: "King Jesus Tee, Black, back" } } },
 ];
 
 export function demoModeEnabled() {
@@ -605,10 +573,11 @@ export async function fetchProducts(first: number = 20, query?: string, country?
   const countryCode = country || currentCountryCode;
   const data = await storefrontApiRequest(PRODUCTS_QUERY, { first, query, country: countryCode });
   if (!data) return [];
-  return data.data.products.edges;
+  return data.data.products.edges.filter((product: ShopifyProduct) => isStorefrontProduct(product.node.handle));
 }
 
 export async function fetchProductByHandle(handle: string, country?: string): Promise<ShopifyProduct['node'] | null> {
+  if (!isStorefrontProduct(handle)) return null;
   if (demoModeEnabled()) {
     return getLocalProductByHandle(handle);
   }
@@ -646,7 +615,7 @@ export async function fetchCollectionByHandle(handle: string, first: number = 50
   if (!data || !data.data.collectionByHandle) return null;
   return {
     collection: data.data.collectionByHandle,
-    products: data.data.collectionByHandle.products.edges
+    products: data.data.collectionByHandle.products.edges.filter((product: ShopifyProduct) => isStorefrontProduct(product.node.handle))
   };
 }
 
@@ -660,7 +629,7 @@ export async function searchProducts(query: string, first: number = 20, country?
   const countryCode = country || currentCountryCode;
   const data = await storefrontApiRequest(SEARCH_PRODUCTS_QUERY, { query: `title:*${query}*`, first, country: countryCode });
   if (!data) return [];
-  return data.data.products.edges;
+  return data.data.products.edges.filter((product: ShopifyProduct) => isStorefrontProduct(product.node.handle));
 }
 
 export async function fetchProductsByTag(tag: string, first: number = 50, country?: string): Promise<ShopifyProduct[]> {
@@ -671,7 +640,7 @@ export async function fetchProductsByTag(tag: string, first: number = 50, countr
   const countryCode = country || currentCountryCode;
   const data = await storefrontApiRequest(SEARCH_PRODUCTS_QUERY, { query: `tag:${tag}`, first, country: countryCode });
   if (!data) return [];
-  return data.data.products.edges;
+  return data.data.products.edges.filter((product: ShopifyProduct) => isStorefrontProduct(product.node.handle));
 }
 
 const CART_CREATE_MUTATION = `

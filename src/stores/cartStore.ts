@@ -2,7 +2,7 @@ import { paystackStorefrontUrl } from '@/config/storefront';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { toast } from 'sonner';
-import { ShopifyProduct, createCheckout, demoModeEnabled, getLocalProductByHandle } from '@/lib/shopify';
+import { ShopifyProduct, createCheckout, demoModeEnabled, getLocalProductByHandle, isStorefrontProduct } from '@/lib/shopify';
 
 export interface CartItem {
   product: ShopifyProduct;
@@ -22,7 +22,7 @@ export interface CartItem {
 // Reconcile persisted local carts with the client's current prices and size range.
 // Connected Shopify carts continue to use their provider data.
 function currentCartItem(item: CartItem): CartItem | null {
-  if (!item?.product?.node?.handle || !Number.isInteger(item.quantity) || item.quantity <= 0) return null;
+  if (!item?.product?.node?.handle || !isStorefrontProduct(item.product.node.handle) || !Number.isInteger(item.quantity) || item.quantity <= 0) return null;
   if (!demoModeEnabled()) return item;
   const product = getLocalProductByHandle(item.product.node.handle);
   if (!product || product.tags.includes('coming-soon')) return null;

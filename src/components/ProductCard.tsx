@@ -18,6 +18,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   
   // Check if product has "new" tag (case-insensitive)
   const isComingSoon = node.tags?.includes('coming-soon');
+  const colors = node.options.find(option => option.name === 'Color')?.values ?? [];
   const isNew = node.tags?.some(tag => tag.toLowerCase() === 'new');
 
   return (
@@ -56,6 +57,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       </div>
       
       <p className="text-sm mb-2 line-clamp-2 font-semibold tracking-normal normal-case">{node.title}</p>
+      {colors.length > 1 && <p className="text-xs text-muted-foreground mb-2 normal-case">{colors.join(' / ')}</p>}
       <p className="text-sm font-semibold text-[#171717]">
         {formatPrice(node.priceRange.minVariantPrice.amount, node.priceRange.minVariantPrice.currencyCode)}
       </p>

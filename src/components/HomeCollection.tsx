@@ -1,23 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { fetchProducts, type ShopifyProduct } from '@/lib/shopify';
+import { fetchProducts, STOREFRONT_PRODUCT_HANDLES, type ShopifyProduct } from '@/lib/shopify';
 import { useFormattedPrice } from '@/hooks/useFormattedPrice';
 import ActionLink from './ActionLink';
 import './HomeSections.css';
 import './ProductImage.css';
 
-// Approved merchandise only. Do not create fillers or copy products from the reference site.
-const approvedHandles = [
-  'jesus-is-lord-tee',
-  'trusting-god-tee',
-  'thy-grace-cap',
-  'beauty-for-ashes-tee',
-  'king-jesus-tee',
-  'word-piece',
-  'more-than-gold-tee',
-  'purpose-life-tee',
-];
+const approvedHandles = STOREFRONT_PRODUCT_HANDLES;
 
 export default function HomeCollection() {
   const [products, setProducts] = useState<ShopifyProduct[]>([]);
@@ -98,7 +88,7 @@ export default function HomeCollection() {
   const move = (direction: -1 | 1) => goTo((requestedPosition.current ?? position) + direction);
 
   return (
-    <section id="thy-grace-edit" className="thy-edit" aria-labelledby="thy-edit-title">
+    <section id="thy-grace-edit" className="thy-edit" data-product-count={products.length} aria-labelledby="thy-edit-title">
       <div id="home-collection-title" className="thy-edit__heading">
         <h2 id="thy-edit-title"><span className="thy-edit__shop-dot" aria-hidden="true" /> Shop</h2>
         <ActionLink to="/products">Explore All</ActionLink>
@@ -150,7 +140,8 @@ export default function HomeCollection() {
                   ) : <span className="thy-edit__missing">Photo coming soon</span>}
                 </div>
                 <span className="thy-edit__name">{node.title}</span>
-                {node.tags?.includes('coming-soon') && <span className="thy-edit__availability">Next drop · Coming soon</span>}
+                {node.options.find(option => option.name === 'Color')?.values.length > 1 && <span className="thy-edit__colors">Black / White</span>}
+                {node.tags?.includes('new') && <span className="thy-edit__availability">New drop</span>}
                 <span className="thy-edit__price">{formatPrice(node.priceRange.minVariantPrice.amount, node.priceRange.minVariantPrice.currencyCode)}</span>
               </Link>
             ))}
