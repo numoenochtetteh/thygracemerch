@@ -24,7 +24,7 @@ const TermsPage = () => {
             <section>
               <h2 className="text-foreground mb-3">2. Orders</h2>
               <p>
-                All orders are subject to availability and confirmation of the order price. We reserve the right to refuse any order placed with us. When you place an order, you will receive an acknowledgment email confirming receipt of your order.
+                All orders are subject to availability and confirmation of the order price. We reserve the right to refuse any order placed with us. Your payment status and order reference are shown after checkout. Keep the reference when contacting us about your order.
               </p>
             </section>
 
@@ -57,9 +57,9 @@ const TermsPage = () => {
             </section>
 
             <section>
-              <h2 className="text-foreground mb-3">7. Governing Law</h2>
+              <h2 className="text-foreground mb-3">7. Customer Support</h2>
               <p>
-                These terms shall be governed by and construed in accordance with the laws of the European Union. Any disputes shall be subject to the exclusive jurisdiction of the courts in our registered place of business.
+                For order, delivery or return enquiries, contact Thygracemerch at thygracemerch@gmail.com or 0544603588 with your order reference.
               </p>
             </section>
 

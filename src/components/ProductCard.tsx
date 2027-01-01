@@ -1,9 +1,9 @@
+import ProductPrice from './ProductPrice';
 import { useState } from 'react';
 import './ProductImage.css';
 import { Link } from 'react-router-dom';
 import { ShopifyProduct } from '@/lib/shopify';
 import { Badge } from '@/components/ui/badge';
-import { useFormattedPrice } from '@/hooks/useFormattedPrice';
 
 interface ProductCardProps {
   product: ShopifyProduct;
@@ -14,7 +14,6 @@ export default function ProductCard({ product }: ProductCardProps) {
   const { node } = product;
   const images = node.images.edges;
   const hasMultipleImages = images.length > 1;
-  const { formatPrice } = useFormattedPrice();
   
   // Check if product has "new" tag (case-insensitive)
   const isComingSoon = node.tags?.includes('coming-soon');
@@ -56,10 +55,10 @@ export default function ProductCard({ product }: ProductCardProps) {
         )}
       </div>
       
-      <p className="text-sm mb-2 line-clamp-2 font-semibold tracking-normal normal-case">{node.title}</p>
-      {colors.length > 1 && <p className="text-xs text-muted-foreground mb-2 normal-case">{colors.join(' / ')}</p>}
+      <div className="flex items-baseline gap-x-3 gap-y-1 flex-wrap mb-2 normal-case"><p className="text-sm font-semibold tracking-normal">{node.title}</p>
+      {colors.length > 1 && <span className="text-xs text-muted-foreground whitespace-nowrap">{colors.join(' / ')}</span>}</div>
       <p className="text-sm font-semibold text-[#171717]">
-        {formatPrice(node.priceRange.minVariantPrice.amount, node.priceRange.minVariantPrice.currencyCode)}
+        <ProductPrice amount={node.priceRange.minVariantPrice.amount} currency={node.priceRange.minVariantPrice.currencyCode} original={node.compareAtPrice?.amount} />
       </p>
     </Link>
   );

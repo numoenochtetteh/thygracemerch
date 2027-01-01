@@ -1,3 +1,4 @@
+import ProductPrice from './ProductPrice';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -139,10 +140,10 @@ export default function HomeCollection() {
                     />
                   ) : <span className="thy-edit__missing">Photo coming soon</span>}
                 </div>
-                <span className="thy-edit__name">{node.title}</span>
-                {node.options.find(option => option.name === 'Color')?.values.length > 1 && <span className="thy-edit__colors">Black / White</span>}
+                <span className="thy-edit__title-row"><span className="thy-edit__name">{node.title}</span>
+                {node.options.find(option => option.name === 'Color')?.values.length > 1 && <span className="thy-edit__colors">Black / White</span>}</span>
                 {node.tags?.includes('new') && <span className="thy-edit__availability">New drop</span>}
-                <span className="thy-edit__price">{formatPrice(node.priceRange.minVariantPrice.amount, node.priceRange.minVariantPrice.currencyCode)}</span>
+                <ProductPrice className="thy-edit__price" amount={node.priceRange.minVariantPrice.amount} currency={node.priceRange.minVariantPrice.currencyCode} original={node.compareAtPrice?.amount} />
               </Link>
             ))}
           </div>

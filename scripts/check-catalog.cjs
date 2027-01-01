@@ -16,6 +16,8 @@ async function bundle(entry, name) {
   for (const { node } of items) {
     assert.deepEqual(node.options.find(o => o.name === 'Size').values, ['M', 'L', 'XL', '2XL', '3XL']);
     assert.equal(node.availableForSale, true);
+    assert.equal(node.priceRange.minVariantPrice.amount, '250');
+    assert.equal(node.compareAtPrice.amount, '300');
     assert.equal(node.images.edges.length, 2);
     assert.match(node.images.edges[0].node.altText, /back$/);
     assert.match(node.images.edges[1].node.altText, /front$/);
@@ -61,7 +63,7 @@ async function bundle(entry, name) {
   assert.equal(useCartStore.getState().items.length, 1);
   useCartStore.getState().addItem(cartItem(whiteXL));
   assert.equal(useCartStore.getState().items.length, 2);
-  assert.equal(useCartStore.getState().getTotalPrice(), 600);
+  assert.equal(useCartStore.getState().getTotalPrice(), 500);
   assert.equal(useCartStore.getState().items[1].variantTitle, 'White / XL');
   assert.deepEqual(useCartStore.getState().items[1].selectedOptions, whiteXL.selectedOptions);
   useCartStore.getState().addItem(removedItem);
