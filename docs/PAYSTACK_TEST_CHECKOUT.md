@@ -1,6 +1,6 @@
 # Paystack test checkout
 
-This branch is a Preview-only payment rehearsal. The live storefront remains unchanged.
+This branch provides the payment rehearsal and live-release preparation. The deployed live storefront remains unchanged. See LIVE_CHECKOUT_RELEASE.md for production setup and outstanding launch checks.
 
 ## Included
 
@@ -11,7 +11,7 @@ This branch is a Preview-only payment rehearsal. The live storefront remains unc
 - Signed receipt tokens authorize customer-return verification; responses contain no customer data.
 - Duplicate callbacks/webhooks update the same reference. A paid order cannot be downgraded by a delayed pending/failed response.
 - Signed charge.success webhooks re-query Paystack before saving. DB/provider failures are acknowledged only after a successful retry. No stock, emails or fulfilment actions run in this test phase.
-- Every payment endpoint refuses production deployments and live keys. Cart is deliberately kept during testing.
+- Preview payments refuse live keys; production support is prepared separately behind an explicit launch switch. Cart is deliberately kept during testing.
 
 ## Database and environment
 

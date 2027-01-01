@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
-import { prepareOrder, receiptToken, readReceipt, initializePayment as initialize, verifyPayment as verify, receiveWebhook, validWebhookSignature, testCheckoutEnabled, catalog } from '../server/paystack.js';
+import { prepareOrder, receiptToken, readReceipt, initializePayment as initialize, verifyPayment as verify, receiveWebhook, validWebhookSignature, testCheckoutEnabled, paymentMode, checkoutState, catalog } from '../server/paystack.js';
 const key = 'sk_test_testingonly';
 const env = { PAYSTACK_SECRET_KEY: key, VERCEL_ENV: 'preview', VERCEL_URL: 'test-checkout.vercel.app' };
 const body = () => ({ deliveryZone: 'accra', deliveryFee: 1, customer: { name: 'Test Customer', email: 'checkout@example.com', phone: '+233200000000', address: 'Test address, Accra' }, items: [{ handle: 'word-piece', size: 'XL', color: 'White', quantity: 2, amount: 1 }] });
@@ -78,7 +78,7 @@ test('initialize sends trusted totals and all cart selections to Paystack, never
 });
 test('rejects an unrelated origin and refuses production before calling Paystack', async () => {
   const input = req('initialize', body()); input.headers.set('Origin', 'https://other.example');
-  await assert.rejects(() => initializePayment(input, env), /preview website/);
+  await assert.rejects(() => initializePayment(input, env), /store website/);
   await assert.rejects(() => initializePayment(req('initialize', body()), { ...env, VERCEL_ENV: 'production' }), /unavailable/);
 });
 test('rejects an unexpected provider checkout host', async () => {
@@ -181,4 +181,83 @@ test('timestamped webhook signatures accept rotation and reject stale events', (
   assert.equal(validWebhookSignature(raw, headers, key, secret, now + 301), false);
   assert.equal(validWebhookSignature(Buffer.from('other'), headers, key, secret, now), false);
   assert.equal(validWebhookSignature(raw, new Headers(), key, secret, now), false);
+});
+
+const liveKey = 'sk_live_unittestonly';
+const liveEnv = { PAYSTACK_SECRET_KEY: liveKey, VERCEL_ENV: 'production', VERCEL_URL: 'production-deployment.vercel.app', CHECKOUT_LIVE_ENABLED: 'true' };
+const liveReference = reference.replace('tg-test-', 'tg-live-');
+const liveData = { ...data, reference: liveReference, domain: 'live', metadata: { integration: 'thygrace-live-v1' } };
+const liveRequest = (path, input, origin = 'https://thygracemerch.com') => new Request(`${origin}/api/payments/${path}`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
+const liveStore = () => memoryStore({ reference: liveReference, amount: 60000, currency: 'GHS', payment_status: 'pending' });
+test('live checkout is opt-in and only production can use a live key', () => {
+  assert.equal(paymentMode(liveEnv), 'live');
+  assert.equal(paymentMode({ ...liveEnv, VERCEL_ENV: 'preview' }), null);
+  assert.equal(paymentMode({ ...liveEnv, PAYSTACK_SECRET_KEY: key }), null);
+  assert.equal(paymentMode({ ...env, VERCEL_ENV: 'development' }), null);
+  assert.equal(checkoutState({ ...liveEnv, DATABASE_URL: 'configured', CHECKOUT_LIVE_ENABLED: 'false' }).enabled, false);
+  assert.equal(checkoutState({ ...liveEnv, DATABASE_URL: 'configured' }).enabled, true);
+  assert.equal(checkoutState(liveEnv).enabled, false);
+  assert.equal(checkoutState({ ...env, DATABASE_URL: 'configured' }).enabled, true);
+});
+test('production initialization refuses a missing/false launch flag before provider or DB use', async () => {
+  for (const flag of [undefined, 'false']) await assert.rejects(() => initializePayment(liveRequest('initialize', body()), { ...liveEnv, CHECKOUT_LIVE_ENABLED: flag }), /unavailable/);
+});
+test('live initialization uses live reference, canonical callback and trusted total', async () => {
+  const store = memoryStore(null);
+  const fetcher = async (url, options) => {
+    const sent = JSON.parse(options.body);
+    assert.equal(options.headers.Authorization, `Bearer ${liveKey}`);
+    assert.match(sent.reference, /^tg-live-/);
+    assert.equal(sent.callback_url, 'https://thygracemerch.com/checkout/return');
+    assert.equal(sent.metadata.integration, 'thygrace-live-v1');
+    assert.equal(sent.metadata.test_order, false);
+    assert.equal(sent.amount, 65000);
+    assert.equal(store.orders.get(sent.reference).amount, 65000);
+    return Response.json({ status: true, data: { reference: sent.reference, authorization_url: 'https://checkout.paystack.com/live-session' } });
+  };
+  const result = await (await initializePayment(liveRequest('initialize', body()), liveEnv, fetcher, store)).json();
+  assert.equal(result.mode, 'live');
+  assert.equal(readReceipt(result.token, liveKey).reference, result.reference);
+});
+test('production initialization rejects other domains and unique deployment URLs', async () => {
+  for (const origin of ['https://other.example', 'https://production-deployment.vercel.app']) await assert.rejects(() => initializePayment(liveRequest('initialize', body(), origin), liveEnv), /store website/);
+  const request = liveRequest('initialize', body()); request.headers.set('origin', 'https://other.example');
+  await assert.rejects(() => initializePayment(request, liveEnv), /store website/);
+});
+test('live verification records paid and returns no test flag or customer details', async () => {
+  const store = liveStore();
+  const result = await (await verifyPayment(liveRequest('verify', { token: receiptToken(liveReference, 60000, liveKey) }), liveEnv, provider(liveData), store)).json();
+  assert.equal(result.test, false); assert.equal(result.status, 'success'); assert.equal(result.orderSaved, true);
+  assert.equal(Object.hasOwn(result, 'customer'), false);
+  assert.equal(store.orders.get(liveReference).payment_status, 'paid');
+});
+test('pausing new payments still allows already-started live payments to confirm', async () => {
+  const result = await verifyPayment(liveRequest('verify', { token: receiptToken(liveReference, 60000, liveKey) }), { ...liveEnv, CHECKOUT_LIVE_ENABLED: 'false' }, provider(liveData), liveStore());
+  assert.equal((await result.json()).status, 'success');
+});
+test('a test transaction cannot confirm a live order, even at the same amount', async () => {
+  await assert.rejects(() => verifyPayment(liveRequest('verify', { token: receiptToken(liveReference, 60000, liveKey) }), liveEnv, provider({ ...liveData, domain: 'test' }), liveStore()), /do not match/);
+  await assert.rejects(() => verifyPayment(liveRequest('verify', { token: receiptToken(reference, 60000, liveKey) }), liveEnv, provider(data), memoryStore()), /environment mismatch/);
+});
+test('live webhook verifies the charge before idempotent confirmation with checkout paused', async () => {
+  const store = liveStore();
+  for (let i = 0; i < 2; i++) {
+    const raw = JSON.stringify({ event: 'charge.success', data: liveData });
+    const request = new Request('https://thygracemerch.com/api/payments/webhook', { method: 'POST', headers: { 'x-paystack-signature': createHmac('sha512', liveKey).update(raw).digest('hex') }, body: raw });
+    const result = await receiveWebhook(request, { ...liveEnv, CHECKOUT_LIVE_ENABLED: 'false' }, provider(liveData), store);
+    assert.equal(result.status, 200);
+  }
+  assert.equal(store.orders.size, 1); assert.equal(store.orders.get(liveReference).payment_status, 'paid');
+});
+test('timestamped webhook signatures reject ambiguous timestamps', () => {
+  const raw = Buffer.from('test event'); const now = 1800000000; const secret = 'whsec_test_only';
+  const signature = createHmac('sha512', secret).update(`${now}.`).update(raw).digest('hex');
+  const headers = new Headers({ 'paystack-signature': `t=${now},t=${now},v1=whk_current:${signature}` });
+  assert.equal(validWebhookSignature(raw, headers, key, secret, now), false);
+});
+
+test('charge.success is retried if provider verification has not confirmed success yet', async () => {
+  const store = memoryStore();
+  await assert.rejects(() => receiveWebhook(webhookRequest({ event: 'charge.success', data }), env, provider({ ...data, status: 'pending' }), store), /not available yet/);
+  assert.equal(store.orders.get(reference).payment_status, 'pending');
 });
