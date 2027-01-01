@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { getOrderStore } from './orders.js';
 
 export class CheckoutError extends Error {
   constructor(message, status = 400) { super(message); this.status = status; }
@@ -89,11 +90,14 @@ export function requestOrigin(request, env = process.env) {
   if (url.protocol !== 'https:' || !hosts.includes(url.host) || request.headers.get('origin') !== url.origin) throw new CheckoutError('Open checkout from the preview website.', 403);
   return url.origin;
 }
-export async function initializePayment(request, env = process.env, fetcher = fetch) {
+export async function initializePayment(request, env = process.env, fetcher = fetch, store) {
   const key = requireTestCheckout(env);
   const origin = requestOrigin(request, env);
   const order = prepareOrder(await readBody(request));
   const reference = `tg-test-${randomUUID()}`;
+  store ||= getOrderStore(env);
+  // Save first: a database outage must never start a payment with no order record.
+  await store.create(reference, order);
   const data = await paystack('/transaction/initialize', key, { method: 'POST', body: JSON.stringify({
     email: order.customer.email, amount: order.amount, currency: 'GHS', reference,
     callback_url: `${origin}/checkout/return`,
@@ -104,13 +108,58 @@ export async function initializePayment(request, env = process.env, fetcher = fe
   if (url.protocol !== 'https:' || url.hostname !== 'checkout.paystack.com' || url.username || url.password || data.reference !== reference) throw new CheckoutError('Paystack returned an invalid checkout link.', 502);
   return json({ authorizationUrl: url.href, reference, amount: order.amount, currency: 'GHS', token: receiptToken(reference, order.amount, key) });
 }
-export async function verifyPayment(request, env = process.env, fetcher = fetch) {
+export async function reconcilePayment(reference, amount, key, store, fetcher = fetch) {
+  const order = await store.find(reference);
+  if (!order) throw new CheckoutError('Order not found. Start a new test checkout.', 404);
+  if (order.amount !== amount || order.currency !== 'GHS') throw new CheckoutError('Payment details do not match this test order.', 409);
+  const data = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`, key, {}, fetcher);
+  if (data.reference !== reference || data.amount !== amount || data.currency !== 'GHS' || data.domain !== 'test' || data.metadata?.integration !== 'thygrace-preview-v1') throw new CheckoutError('Payment details do not match this test order.', 409);
+  const status = data.status === 'success' ? 'paid' : ['failed', 'abandoned', 'reversed'].includes(data.status) ? 'failed' : 'pending';
+  const transactionId = data.id == null ? '' : String(data.id);
+  if (status === 'paid' && !/^[0-9]{1,30}$/.test(transactionId)) throw new CheckoutError('Paystack returned an invalid transaction.', 502);
+  const saved = await store.record(reference, amount, status, status === 'paid' ? transactionId : null);
+  return { status: saved.payment_status === 'paid' ? 'success' : saved.payment_status, reference, amount, currency: 'GHS', test: true, orderSaved: true };
+}
+export async function verifyPayment(request, env = process.env, fetcher = fetch, store) {
   const key = requireTestCheckout(env);
   requestOrigin(request, env);
   const claims = readReceipt((await readBody(request)).token, key);
-  const data = await paystack(`/transaction/verify/${encodeURIComponent(claims.reference)}`, key, {}, fetcher);
-  if (data.reference !== claims.reference || data.amount !== claims.amount || data.currency !== 'GHS' || data.domain !== 'test' || data.metadata?.integration !== 'thygrace-preview-v1') throw new CheckoutError('Payment details do not match this test order.', 409);
-  const status = data.status === 'success' ? 'success' : ['failed', 'abandoned', 'reversed'].includes(data.status) ? 'failed' : 'pending';
-  // Verification is read-only. No shipment, email or stock changes occur in this preview.
-  return json({ status, reference: claims.reference, amount: claims.amount, currency: 'GHS', test: true });
+  return json(await reconcilePayment(claims.reference, claims.amount, key, store || getOrderStore(env), fetcher));
+}
+
+// Verify the raw bytes using the provider's documented signature formats.
+export function validWebhookSignature(raw, headers, key, signingSecret, now = Math.floor(Date.now() / 1000)) {
+  const modern = headers.get('paystack-signature');
+  if (signingSecret) {
+    if (!modern) return false;
+    const fields = modern.split(',').map(part => part.trim());
+    const timestamp = fields.find(part => part.startsWith('t='))?.slice(2);
+    if (!/^\d+$/.test(timestamp || '') || Math.abs(now - Number(timestamp)) > 300) return false;
+    const expected = createHmac('sha512', signingSecret).update(`${timestamp}.`).update(raw).digest();
+    return fields.filter(part => part.startsWith('v1=')).some(part => {
+      const hex = part.slice(part.indexOf(':') + 1);
+      return /^v1=whk_[A-Za-z0-9_]+:/.test(part) && /^[0-9a-f]{128}$/.test(hex) && timingSafeEqual(expected, Buffer.from(hex, 'hex'));
+    });
+  }
+  const signature = headers.get('x-paystack-signature') || '';
+  return /^[0-9a-f]{128}$/.test(signature) && timingSafeEqual(createHmac('sha512', key).update(raw).digest(), Buffer.from(signature, 'hex'));
+}
+export async function receiveWebhook(request, env = process.env, fetcher = fetch, store) {
+  const key = requireTestCheckout(env);
+  const raw = Buffer.from(await request.arrayBuffer());
+  if (raw.length > 65536) throw new CheckoutError('Event too large.', 413);
+  if (!validWebhookSignature(raw, request.headers, key, env.PAYSTACK_WEBHOOK_SECRET)) throw new CheckoutError('Invalid webhook signature.', 401);
+  let event;
+  try { event = JSON.parse(raw.toString('utf8')); } catch { throw new CheckoutError('Invalid event.'); }
+  if (event.event !== 'charge.success') return json({ received: true });
+  const data = event.data;
+  if (data?.domain !== 'test' || data.currency !== 'GHS' || data.metadata?.integration !== 'thygrace-preview-v1' || !/^tg-test-[a-f0-9-]{36}$/.test(data.reference || '')) return json({ received: true });
+  store ||= getOrderStore(env);
+  const order = await store.find(data.reference);
+  // Other integrations/older test checkouts have no record here.
+  if (!order) return json({ received: true });
+  if (order.amount !== data.amount) throw new CheckoutError('Payment amount mismatch.', 409);
+  // Re-query Paystack and commit before acknowledging, so transient failures can be retried.
+  await reconcilePayment(data.reference, order.amount, key, store, fetcher);
+  return json({ received: true });
 }

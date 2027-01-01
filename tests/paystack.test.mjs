@@ -1,14 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { prepareOrder, receiptToken, readReceipt, initializePayment, verifyPayment, testCheckoutEnabled, catalog } from '../server/paystack.js';
+import { createHmac } from 'node:crypto';
+import { prepareOrder, receiptToken, readReceipt, initializePayment as initialize, verifyPayment as verify, receiveWebhook, validWebhookSignature, testCheckoutEnabled, catalog } from '../server/paystack.js';
 const key = 'sk_test_testingonly';
 const env = { PAYSTACK_SECRET_KEY: key, VERCEL_ENV: 'preview', VERCEL_URL: 'test-checkout.vercel.app' };
 const body = () => ({ deliveryZone: 'accra', deliveryFee: 1, customer: { name: 'Test Customer', email: 'checkout@example.com', phone: '+233200000000', address: 'Test address, Accra' }, items: [{ handle: 'word-piece', size: 'XL', color: 'White', quantity: 2, amount: 1 }] });
 const req = (path, input) => new Request(`https://${env.VERCEL_URL}/api/payments/${path}`, { method: 'POST', headers: { Origin: `https://${env.VERCEL_URL}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
 const reference = 'tg-test-00000000-0000-4000-8000-000000000000';
-const data = { reference, amount: 60000, currency: 'GHS', domain: 'test', status: 'success', metadata: { integration: 'thygrace-preview-v1' } };
+const data = { id: 12345, reference, amount: 60000, currency: 'GHS', domain: 'test', status: 'success', metadata: { integration: 'thygrace-preview-v1' } };
 const provider = input => async () => Response.json({ status: true, data: input });
+
+function memoryStore(known = { reference, amount: 60000, currency: 'GHS', payment_status: 'pending' }) {
+  const orders = new Map(known ? [[known.reference, structuredClone(known)]] : []);
+  return {
+    orders,
+    async create(ref, order) { orders.set(ref, { ...order, reference: ref, payment_status: 'pending' }); },
+    async find(ref) { return orders.get(ref) || null; },
+    async record(ref, amount, status, id) {
+      const order = orders.get(ref);
+      assert.equal(order.amount, amount);
+      if (order.payment_status !== 'paid') { order.payment_status = status; order.provider_transaction_id = id; }
+      return order;
+    },
+  };
+}
+const initializePayment = (request, environment = env, fetcher, store = memoryStore(null)) => initialize(request, environment, fetcher, store);
+const verifyPayment = (request, environment = env, fetcher, store = memoryStore()) => verify(request, environment, fetcher, store);
 
 test('only preview with a test secret can take payments', () => {
   assert.equal(testCheckoutEnabled(env), true);
@@ -82,3 +100,85 @@ test('network failure is never treated as a paid order', async () => {
 
 test('beyond Accra uses approved GHS70 rate', () => { const input = body(); input.deliveryZone = 'outside_accra'; assert.equal(prepareOrder(input).amount, 67000); });
 test('unknown delivery zones are rejected', () => { const input = body(); input.deliveryZone = 'unknown'; assert.throws(() => prepareOrder(input), /delivery area/); });
+
+test('order is persisted before contacting Paystack; storage failure prevents payment', async () => {
+  let called = false;
+  await assert.rejects(() => initializePayment(req('initialize', body()), env, async () => { called = true; }, {
+    async create() { throw new Error('database unavailable'); },
+  }), /database unavailable/);
+  assert.equal(called, false);
+});
+test('provider initialization failure leaves a recoverable pending order', async () => {
+  const store = memoryStore(null);
+  await assert.rejects(() => initializePayment(req('initialize', body()), env, async () => { throw new Error('timeout'); }, store));
+  assert.equal(store.orders.size, 1);
+  const saved = [...store.orders.values()][0];
+  assert.equal(saved.payment_status, 'pending');
+  assert.equal(saved.amount, 65000);
+  assert.equal(saved.items[0].size, 'XL');
+  assert.equal(saved.delivery.zone, 'accra');
+});
+test('verification rejects payments with no stored order', async () => {
+  let called = false;
+  await assert.rejects(() => verifyPayment(req('verify', { token: receiptToken(reference, 60000, key) }), env, async () => { called = true; }, memoryStore(null)), /Order not found/);
+  assert.equal(called, false);
+});
+test('verification checks stored amount independently of the receipt', async () => {
+  const store = memoryStore({ reference, amount: 1, currency: 'GHS' });
+  await assert.rejects(() => verifyPayment(req('verify', { token: receiptToken(reference, 60000, key) }), env, provider(data), store), /do not match/);
+});
+test('duplicate confirmations update one order; pending cannot downgrade paid', async () => {
+  const store = memoryStore();
+  for (const status of ['success', 'success', 'pending', 'failed']) {
+    const result = await verifyPayment(req('verify', { token: receiptToken(reference, 60000, key) }), env, provider({ ...data, status }), store);
+    assert.equal((await result.json()).status, 'success');
+  }
+  assert.equal(store.orders.size, 1);
+  assert.equal(store.orders.get(reference).provider_transaction_id, '12345');
+});
+test('success is not returned when saving confirmation fails', async () => {
+  const store = memoryStore(); store.record = async () => { throw new Error('database unavailable'); };
+  await assert.rejects(() => verifyPayment(req('verify', { token: receiptToken(reference, 60000, key) }), env, provider(data), store), /database unavailable/);
+});
+const webhookRequest = (event, signed = true) => {
+  const raw = JSON.stringify(event);
+  return new Request(`https://${env.VERCEL_URL}/api/payments/webhook`, { method: 'POST', headers: {
+    'Content-Type': 'application/json', 'x-paystack-signature': signed ? createHmac('sha512', key).update(raw).digest('hex') : 'invalid',
+  }, body: raw });
+};
+test('webhook rejects unsigned events before database or provider access', async () => {
+  await assert.rejects(() => receiveWebhook(webhookRequest({ event: 'charge.success', data }, false), env, undefined, memoryStore()), /Invalid webhook signature/);
+});
+test('signed webhook verifies with provider, persists once and acknowledges duplicates', async () => {
+  const store = memoryStore();
+  for (let i = 0; i < 2; i++) assert.equal((await receiveWebhook(webhookRequest({ event: 'charge.success', data }), env, provider(data), store)).status, 200);
+  assert.equal(store.orders.size, 1);
+  assert.equal(store.orders.get(reference).payment_status, 'paid');
+});
+test('webhook returns retryable error on database failure', async () => {
+  const store = memoryStore(); store.record = async () => { throw new Error('database unavailable'); };
+  await assert.rejects(() => receiveWebhook(webhookRequest({ event: 'charge.success', data }), env, provider(data), store), /database unavailable/);
+});
+test('webhook ignores other integrations, live charges and unknown orders', async () => {
+  let calls = 0;
+  const fetcher = async () => { calls++; };
+  for (const input of [{ ...data, domain: 'live' }, { ...data, metadata: {} }, data]) {
+    assert.equal((await receiveWebhook(webhookRequest({ event: 'charge.success', data: input }), env, fetcher, memoryStore(null))).status, 200);
+  }
+  assert.equal(calls, 0);
+});
+test('webhook cannot confirm a mismatched amount or an unverified charge', async () => {
+  const store = memoryStore();
+  await assert.rejects(() => receiveWebhook(webhookRequest({ event: 'charge.success', data: { ...data, amount: 1 } }), env, provider(data), store), /amount mismatch/);
+  await assert.rejects(() => receiveWebhook(webhookRequest({ event: 'charge.success', data }), env, provider({ ...data, domain: 'live' }), store), /do not match/);
+  assert.equal(store.orders.get(reference).payment_status, 'pending');
+});
+test('timestamped webhook signatures accept rotation and reject stale events', () => {
+  const raw = Buffer.from('test event'); const now = 1800000000; const secret = 'whsec_test_only';
+  const signature = createHmac('sha512', secret).update(`${now}.`).update(raw).digest('hex');
+  const headers = new Headers({ 'paystack-signature': `t=${now},v1=whk_old:bad,v1=whk_current:${signature}` });
+  assert.equal(validWebhookSignature(raw, headers, key, secret, now), true);
+  assert.equal(validWebhookSignature(raw, headers, key, secret, now + 301), false);
+  assert.equal(validWebhookSignature(Buffer.from('other'), headers, key, secret, now), false);
+  assert.equal(validWebhookSignature(raw, new Headers(), key, secret, now), false);
+});
