@@ -16,6 +16,7 @@ import TermsPage from "./pages/TermsPage";
 import CookiesPage from "./pages/CookiesPage";
 import SitemapPage from "./pages/SitemapPage";
 import CartPage from "./pages/CartPage";
+import CheckoutPage from "./pages/CheckoutPage";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -45,6 +46,8 @@ const App = () => (
               <Route path="/shipping" element={<Navigate to="/info#delivery" replace />} />
               <Route path="/sitemap" element={<SitemapPage />} />
               <Route path="/cart" element={<CartPage />} />
+              <Route path="/checkout" element={<CheckoutPage />} />
+              <Route path="/checkout/return" element={<CheckoutPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </SmoothScroll>

@@ -109,11 +109,10 @@ export const useCartStore = create<CartStore>()(
           return;
         }
 
-        // In demo mode, show a toast explaining checkout requires a connected store
+        // Local catalogue checkout is enabled only when the server permits test mode.
         if (demoModeEnabled()) {
-          toast.info('Online checkout is not available yet', {
-            description: 'Please check back when our store opens.',
-          });
+          set({ isOpen: false });
+          window.location.assign('/checkout');
           return;
         }
 
