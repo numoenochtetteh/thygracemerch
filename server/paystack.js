@@ -16,6 +16,7 @@ export const catalog = {
   'word-piece': { title: 'WORD Piece', amount: 30000, colors: ['Black', 'White'] },
   'purpose-life-tee': { title: 'Purpose Tee', amount: 40000, colors: ['White'] },
 };
+export const deliveryZones = { accra: { label: 'Within Accra', amount: 5000 }, outside_accra: { label: 'Beyond Accra', amount: 7000 } };
 const sizes = ['M', 'L', 'XL', '2XL', '3XL'];
 function text(value, label, max, min = 1) {
   if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max || /[\u0000-\u001f]/.test(value)) throw new CheckoutError(`Enter a valid ${label}.`);
@@ -32,6 +33,8 @@ export function prepareOrder(body) {
     return { handle: item.handle, title: product.title, color: item.color, size: item.size, quantity: item.quantity, unitAmount: product.amount };
   });
   if (count > 20) throw new CheckoutError('Please limit this test order to 20 items.');
+  if (!Object.hasOwn(deliveryZones, body.deliveryZone || '')) throw new CheckoutError('Choose a delivery area.');
+  const delivery = { zone: body.deliveryZone, ...deliveryZones[body.deliveryZone], country: 'Ghana' };
   const customer = {
     name: text(body.customer?.name, 'name', 100, 2),
     email: text(body.customer?.email, 'email address', 254),
@@ -39,7 +42,8 @@ export function prepareOrder(body) {
     address: text(body.customer?.address, 'delivery address', 300, 5),
   };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email) || !/^\+?[0-9 ()-]{7,25}$/.test(customer.phone)) throw new CheckoutError('Check your email address and phone number.');
-  return { items, customer, amount: items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0), currency: 'GHS' };
+  const subtotal = items.reduce((sum, item) => sum + item.unitAmount * item.quantity, 0);
+  return { items, customer, delivery, subtotal, amount: subtotal + delivery.amount, currency: 'GHS' };
 }
 export function receiptToken(reference, amount, key, now = Date.now()) {
   const payload = Buffer.from(JSON.stringify({ reference, amount, expires: now + 24 * 60 * 60 * 1000 })).toString('base64url');
@@ -93,7 +97,7 @@ export async function initializePayment(request, env = process.env, fetcher = fe
   const data = await paystack('/transaction/initialize', key, { method: 'POST', body: JSON.stringify({
     email: order.customer.email, amount: order.amount, currency: 'GHS', reference,
     callback_url: `${origin}/checkout/return`,
-    metadata: { integration: 'thygrace-preview-v1', test_order: true, delivery: 'Not priced: test order only', customer: order.customer, items: order.items },
+    metadata: { integration: 'thygrace-preview-v1', test_order: true, delivery: order.delivery, subtotal: order.subtotal, customer: order.customer, items: order.items },
   }) }, fetcher);
   let url;
   try { url = new URL(data.authorization_url); } catch { throw new CheckoutError('Paystack returned an invalid checkout link.', 502); }

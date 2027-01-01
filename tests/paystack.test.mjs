@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { prepareOrder, receiptToken, readReceipt, initializePayment, verifyPayment, testCheckoutEnabled, catalog } from '../server/paystack.js';
 const key = 'sk_test_testingonly';
 const env = { PAYSTACK_SECRET_KEY: key, VERCEL_ENV: 'preview', VERCEL_URL: 'test-checkout.vercel.app' };
-const body = () => ({ customer: { name: 'Test Customer', email: 'checkout@example.com', phone: '+233200000000', address: 'Test address, Accra' }, items: [{ handle: 'word-piece', size: 'XL', color: 'White', quantity: 2, amount: 1 }] });
+const body = () => ({ deliveryZone: 'accra', deliveryFee: 1, customer: { name: 'Test Customer', email: 'checkout@example.com', phone: '+233200000000', address: 'Test address, Accra' }, items: [{ handle: 'word-piece', size: 'XL', color: 'White', quantity: 2, amount: 1 }] });
 const req = (path, input) => new Request(`https://${env.VERCEL_URL}/api/payments/${path}`, { method: 'POST', headers: { Origin: `https://${env.VERCEL_URL}`, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
 const reference = 'tg-test-00000000-0000-4000-8000-000000000000';
 const data = { reference, amount: 60000, currency: 'GHS', domain: 'test', status: 'success', metadata: { integration: 'thygrace-preview-v1' } };
@@ -15,7 +15,7 @@ test('only preview with a test secret can take payments', () => {
   for (const config of [{ ...env, VERCEL_ENV: 'production' }, { ...env, PAYSTACK_SECRET_KEY: 'sk_live_example' }, { ...env, PAYSTACK_SECRET_KEY: '' }]) assert.equal(testCheckoutEnabled(config), false);
 });
 test('browser amounts are ignored; correct GHS amount and WORD white variant', () => {
-  const order = prepareOrder(body()); assert.equal(order.amount, 60000); assert.equal(order.currency, 'GHS'); assert.equal(order.items[0].color, 'White');
+  const order = prepareOrder(body()); assert.equal(order.amount, 65000); assert.equal(order.delivery.amount, 5000); assert.equal(order.currency, 'GHS'); assert.equal(order.items[0].color, 'White');
 });
 test('server prices match the current storefront', () => {
   const source = readFileSync(new URL('../src/lib/shopify.ts', import.meta.url), 'utf8');
@@ -53,7 +53,7 @@ test('initialize sends trusted totals and all cart selections to Paystack, never
   };
   const response = await initializePayment(req('initialize', body()), env, fetcher);
   const payload = await response.json();
-  assert.equal(sent.amount, 60000); assert.equal(sent.metadata.items[0].size, 'XL');
+  assert.equal(sent.amount, 65000); assert.equal(sent.metadata.delivery.amount, 5000); assert.equal(sent.metadata.items[0].size, 'XL');
   assert.equal(sent.callback_url, 'https://test-checkout.vercel.app/checkout/return');
   assert.equal(payload.authorizationUrl, 'https://checkout.paystack.com/test-session');
   assert.ok(payload.token); assert.ok(!JSON.stringify(payload).includes(key));
@@ -79,3 +79,6 @@ test('network failure is never treated as a paid order', async () => {
   const token = receiptToken(reference, 60000, key);
   await assert.rejects(() => verifyPayment(req('verify', { token }), env, async () => { throw new Error('timeout'); }), /could not be reached/);
 });
+
+test('beyond Accra uses approved GHS70 rate', () => { const input = body(); input.deliveryZone = 'outside_accra'; assert.equal(prepareOrder(input).amount, 67000); });
+test('unknown delivery zones are rejected', () => { const input = body(); input.deliveryZone = 'unknown'; assert.throws(() => prepareOrder(input), /delivery area/); });
