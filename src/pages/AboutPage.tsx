@@ -1,12 +1,12 @@
 import { Helmet } from 'react-helmet-async';
 import Layout from '@/components/Layout';
 
-const support = 'support@thygrace.com';
+const support = 'thygracemerch@gmail.com';
 const sections = [
   {
     id: 'delivery', title: 'Delivery', paragraphs: [
       'Thygracemerch books and arranges delivery for your order. Deliveries are completed within 48–72 hours of order confirmation.',
-      'Delivery charges vary by destination and will be confirmed before payment. Please provide a complete delivery address and a valid phone number so our courier or dispatch rider can contact you.',
+      'Delivery costs GH₵50 within Accra or GH₵70 beyond Accra. Online checkout currently supports delivery within Ghana. Please provide a complete delivery address and a valid phone number so our courier or dispatch rider can contact you.',
     ],
   },
   {
@@ -32,7 +32,7 @@ export default function InfoPage() {
     <Helmet>
       <title>Info — THY-GRACE</title>
       <meta name="description" content="THY-GRACE delivery, returns, privacy and support information." />
-      <link rel="canonical" href="https://thygracemerch.vercel.app/info" />
+      <link rel="canonical" href="https://thygracemerch.com/info" />
     </Helmet>
     <article className="mx-auto max-w-3xl px-6 py-14 sm:px-10 sm:py-20 normal-case">
       <p className="text-xs font-semibold tracking-widest text-[#285c39] mb-3">Support</p>

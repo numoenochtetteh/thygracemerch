@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react';
 import Layout from '@/components/Layout';
 import { useCartStore } from '@/stores/cartStore';
 
-type Receipt = { status: 'success' | 'failed' | 'pending'; reference: string; amount: number; test: boolean };
+type Receipt = { status: 'success' | 'failed' | 'pending'; reference: string; amount: number; test: boolean; stockReview?: boolean };
 const money = (amount: number) => `GH₵${(amount / 100).toFixed(2)}`;
 const sessionKey = 'thygrace-payment';
 const cartSnapshot = (items: Array<{ variantId: string; quantity: number }>) => JSON.stringify(items.map(({ variantId, quantity }) => ({ variantId, quantity })).sort((a, b) => a.variantId.localeCompare(b.variantId)));
@@ -75,7 +75,7 @@ export default function CheckoutPage() {
       {isTest && <p className="text-sm p-4 border border-primary/30 bg-primary/5 mb-8">Preview only. No real money is collected and no order will be delivered. Use test contact details. Delivery within Ghana: GH₵50 within Accra or GH₵70 beyond Accra.</p>}
       {config === null ? <p role="status">Checking checkout…</p> : !(returning ? config.canVerify : enabled) ? <p>Online checkout is not available here yet. <Link to="/products" className="underline">Continue shopping</Link>.</p> : returning ? <section className="space-y-5" aria-live="polite">
         {busy && <p className="flex gap-2"><Loader2 className="w-5 h-5 animate-spin" /> Checking payment with Paystack…</p>}
-        {receipt && <><h2 className="text-xl font-semibold">{receipt.status === 'success' ? (receipt.test ? 'Test payment confirmed' : 'Order confirmed') : receipt.status === 'pending' ? 'Payment is still pending' : 'Payment was not completed'}</h2><p className="text-sm break-all">Reference: {receipt.reference}</p><p>{money(receipt.amount)}</p><p className="text-sm">{receipt.status === 'success' ? (receipt.test ? 'Your test order has been saved and payment confirmed. Your cart has been kept. No delivery will be made.' : 'Payment received. Your order has been saved. Delivery is arranged within 48–72 hours of order confirmation.') : 'No order has been confirmed for delivery.'}</p></>}
+        {receipt && <><h2 className="text-xl font-semibold">{receipt.status === 'success' ? (receipt.test ? 'Test payment confirmed' : receipt.stockReview ? 'Payment received — stock review needed' : 'Order confirmed') : receipt.status === 'pending' ? 'Payment is still pending' : 'Payment was not completed'}</h2><p className="text-sm break-all">Reference: {receipt.reference}</p><p>{money(receipt.amount)}</p><p className="text-sm">{receipt.status === 'success' ? (receipt.test ? 'Your test order has been saved and payment confirmed. Your cart has been kept. No delivery will be made.' : receipt.stockReview ? 'Your payment has been saved. Please contact us with this reference so we can confirm stock and delivery.' : 'Payment received. Your order has been saved. Delivery is arranged within 48–72 hours of order confirmation.') : 'No order has been confirmed for delivery.'}</p></>}
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <div className="flex gap-4 flex-wrap"><button className={buttonClass} disabled={busy} onClick={() => void verify()}>Check payment again</button><Link to="/checkout" className="border border-border px-6 min-h-12 flex items-center text-sm">Return to checkout</Link></div>
       </section> : !items.length ? <p>Your cart is empty. <Link to="/products" className="underline">Choose a tee</Link>.</p> : <div className="grid md:grid-cols-2 gap-8 md:gap-14">

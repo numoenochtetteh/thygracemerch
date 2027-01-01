@@ -1,15 +1,26 @@
 import pg from 'pg';
+import { reserveOrder, recordStockPayment } from './stock.js';
 import { attachDatabasePool } from '@vercel/functions';
 
 let pool;
-export function getOrderStore(env = process.env, mode = 'test') {
+export function getDbPool(env = process.env, mode = env.VERCEL_ENV === 'production' ? 'live' : 'test') {
   if (!env.DATABASE_URL || !((mode === 'test' && env.VERCEL_ENV === 'preview') || (mode === 'live' && env.VERCEL_ENV === 'production'))) throw new Error('Order database is unavailable');
   if (!pool) {
     pool = new pg.Pool({ connectionString: env.DATABASE_URL, max: 3, connectionTimeoutMillis: 10000, idleTimeoutMillis: 5000, statement_timeout: 10000 });
     pool.on('error', () => console.error('Order database connection failed'));
     attachDatabasePool(pool);
   }
-  return createOrderStore(pool, mode);
+  return pool;
+}
+
+export function getOrderStore(env = process.env, mode = 'test') {
+  const db = getDbPool(env, mode);
+  const store = createOrderStore(db, mode);
+  if (env.STOCK_CHECKOUT_ENABLED === 'true') {
+    store.reserve = (reference, body, validate) => reserveOrder(db, reference, body, validate, mode);
+    store.record = (reference, amount, status, transactionId) => recordStockPayment(db, reference, amount, status, transactionId, mode);
+  }
+  return store;
 }
 
 // Parameterized SQL only. Credentials and customer records never enter browser responses.

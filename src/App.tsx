@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -9,7 +10,8 @@ import LocaleSelector from "./components/LocaleSelector";
 import Index from "./pages/Index";
 import ProductsPage from "./pages/ProductsPage";
 import ProductPage from "./pages/ProductPage";
-import AccountPage from "./pages/AccountPage";
+const ManagePage = lazy(() => import("./pages/ManagePage"));
+const AccountPage = lazy(() => import("./pages/AccountPage"));
 import InfoPage from "./pages/AboutPage";
 import ContactPage from "./pages/ContactPage";
 import TermsPage from "./pages/TermsPage";
@@ -30,13 +32,14 @@ const App = () => (
             <Toaster position="top-center" />
             <CookieConsent />
             <LocaleSelector />
-            <Routes>
+            <Suspense fallback={<p className="page-padding py-14">Loading…</p>}><Routes>
               <Route path="/" element={<Index />} />
               <Route path="/products" element={<ProductsPage />} />
               <Route path="/product/:handle" element={<ProductPage />} />
               <Route path="/collections" element={<Navigate to="/products" replace />} />
               <Route path="/collections/:handle" element={<Navigate to="/products" replace />} />
               <Route path="/account" element={<AccountPage />} />
+              <Route path="/manage" element={<ManagePage />} />
               <Route path="/info" element={<InfoPage />} />
               <Route path="/about" element={<Navigate to="/info" replace />} />
               <Route path="/contact" element={<ContactPage />} />
@@ -49,7 +52,7 @@ const App = () => (
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/checkout/return" element={<CheckoutPage />} />
               <Route path="*" element={<NotFound />} />
-            </Routes>
+            </Routes></Suspense>
           </SmoothScroll>
         </BrowserRouter>
       </TooltipProvider>

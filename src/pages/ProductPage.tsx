@@ -1,3 +1,4 @@
+import ProductPrice from '@/components/ProductPrice';
 import { paystackStorefrontUrl } from '@/config/storefront';
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
@@ -214,7 +215,7 @@ export default function ProductPage() {
               <h1 className="text-sm mb-1">{product.title}</h1>
               {product.tags.includes('new') && <p className="text-xs text-[#285c39] mb-3">New drop</p>}
               <p className="text-sm text-muted-foreground mb-8">
-                {currentVariant && (formatPrice(currentVariant.price.amount, currentVariant.price.currencyCode))}
+                {currentVariant && <ProductPrice amount={currentVariant.price.amount} currency={currentVariant.price.currencyCode} original={product.compareAtPrice?.amount} />}
               </p>
 
 
@@ -234,7 +235,7 @@ export default function ProductPage() {
                     Sizing
                   </AccordionTrigger>
                   <AccordionContent className="text-xs text-muted-foreground leading-relaxed pb-4">
-                    {product.handle === 'thy-grace-cap' ? 'One size.' : 'All tees are available in M, L, XL, 2XL and 3XL. Contact support@thygrace.com for help choosing your size.'}
+                    {product.handle === 'thy-grace-cap' ? 'One size.' : 'All tees are available in M, L, XL, 2XL and 3XL. Contact us for help choosing your size.'}
                   </AccordionContent>
                 </AccordionItem>
 
@@ -262,7 +263,7 @@ export default function ProductPage() {
                             </div>
                             <p className="text-xs uppercase truncate">{edge.node.title}</p>
                             <p className="text-xs text-muted-foreground">
-                              {formatPrice(edge.node.priceRange.minVariantPrice.amount, edge.node.priceRange.minVariantPrice.currencyCode)}
+                              <ProductPrice amount={edge.node.priceRange.minVariantPrice.amount} currency={edge.node.priceRange.minVariantPrice.currencyCode} original={edge.node.compareAtPrice?.amount} />
                             </p>
                           </Link>
                         ))}

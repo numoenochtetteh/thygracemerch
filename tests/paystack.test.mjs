@@ -33,7 +33,7 @@ test('only preview with a test secret can take payments', () => {
   for (const config of [{ ...env, VERCEL_ENV: 'production' }, { ...env, PAYSTACK_SECRET_KEY: 'sk_live_example' }, { ...env, PAYSTACK_SECRET_KEY: '' }]) assert.equal(testCheckoutEnabled(config), false);
 });
 test('browser amounts are ignored; correct GHS amount and WORD white variant', () => {
-  const order = prepareOrder(body()); assert.equal(order.amount, 65000); assert.equal(order.delivery.amount, 5000); assert.equal(order.currency, 'GHS'); assert.equal(order.items[0].color, 'White');
+  const order = prepareOrder(body()); assert.equal(order.amount, 55000); assert.equal(order.delivery.amount, 5000); assert.equal(order.currency, 'GHS'); assert.equal(order.items[0].color, 'White');
 });
 test('server prices match the current storefront', () => {
   const source = readFileSync(new URL('../src/lib/shopify.ts', import.meta.url), 'utf8');
@@ -71,7 +71,7 @@ test('initialize sends trusted totals and all cart selections to Paystack, never
   };
   const response = await initializePayment(req('initialize', body()), env, fetcher);
   const payload = await response.json();
-  assert.equal(sent.amount, 65000); assert.equal(sent.metadata.delivery.amount, 5000); assert.equal(sent.metadata.items[0].size, 'XL');
+  assert.equal(sent.amount, 55000); assert.equal(sent.metadata.delivery.amount, 5000); assert.equal(sent.metadata.items[0].size, 'XL');
   assert.equal(sent.callback_url, 'https://test-checkout.vercel.app/checkout/return');
   assert.equal(payload.authorizationUrl, 'https://checkout.paystack.com/test-session');
   assert.ok(payload.token); assert.ok(!JSON.stringify(payload).includes(key));
@@ -98,7 +98,7 @@ test('network failure is never treated as a paid order', async () => {
   await assert.rejects(() => verifyPayment(req('verify', { token }), env, async () => { throw new Error('timeout'); }), /could not be reached/);
 });
 
-test('beyond Accra uses approved GHS70 rate', () => { const input = body(); input.deliveryZone = 'outside_accra'; assert.equal(prepareOrder(input).amount, 67000); });
+test('beyond Accra uses approved GHS70 rate', () => { const input = body(); input.deliveryZone = 'outside_accra'; assert.equal(prepareOrder(input).amount, 57000); });
 test('unknown delivery zones are rejected', () => { const input = body(); input.deliveryZone = 'unknown'; assert.throws(() => prepareOrder(input), /delivery area/); });
 
 test('order is persisted before contacting Paystack; storage failure prevents payment', async () => {
@@ -114,7 +114,7 @@ test('provider initialization failure leaves a recoverable pending order', async
   assert.equal(store.orders.size, 1);
   const saved = [...store.orders.values()][0];
   assert.equal(saved.payment_status, 'pending');
-  assert.equal(saved.amount, 65000);
+  assert.equal(saved.amount, 55000);
   assert.equal(saved.items[0].size, 'XL');
   assert.equal(saved.delivery.zone, 'accra');
 });
@@ -184,7 +184,7 @@ test('timestamped webhook signatures accept rotation and reject stale events', (
 });
 
 const liveKey = 'sk_live_unittestonly';
-const liveEnv = { PAYSTACK_SECRET_KEY: liveKey, VERCEL_ENV: 'production', VERCEL_URL: 'production-deployment.vercel.app', CHECKOUT_LIVE_ENABLED: 'true' };
+const liveEnv = { PAYSTACK_SECRET_KEY: liveKey, VERCEL_ENV: 'production', VERCEL_URL: 'production-deployment.vercel.app', CHECKOUT_LIVE_ENABLED: 'true', STOCK_CHECKOUT_ENABLED: 'true' };
 const liveReference = reference.replace('tg-test-', 'tg-live-');
 const liveData = { ...data, reference: liveReference, domain: 'live', metadata: { integration: 'thygrace-live-v1' } };
 const liveRequest = (path, input, origin = 'https://thygracemerch.com') => new Request(`${origin}/api/payments/${path}`, { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
@@ -211,8 +211,8 @@ test('live initialization uses live reference, canonical callback and trusted to
     assert.equal(sent.callback_url, 'https://thygracemerch.com/checkout/return');
     assert.equal(sent.metadata.integration, 'thygrace-live-v1');
     assert.equal(sent.metadata.test_order, false);
-    assert.equal(sent.amount, 65000);
-    assert.equal(store.orders.get(sent.reference).amount, 65000);
+    assert.equal(sent.amount, 55000);
+    assert.equal(store.orders.get(sent.reference).amount, 55000);
     return Response.json({ status: true, data: { reference: sent.reference, authorization_url: 'https://checkout.paystack.com/live-session' } });
   };
   const result = await (await initializePayment(liveRequest('initialize', body()), liveEnv, fetcher, store)).json();

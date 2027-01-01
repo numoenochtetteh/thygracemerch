@@ -21,7 +21,8 @@ import {
 } from '@/components/ui/select';
 import { toast } from 'sonner';
 
-const CONTACT_EMAIL = import.meta.env.VITE_CONTACT_EMAIL as string | undefined;
+const CONTACT_EMAIL = 'thygracemerch@gmail.com';
+const CONTACT_PHONE = '0544603588';
 
 const INQUIRY_TYPES = [
   { value: 'general', label: 'General Inquiry' },
@@ -207,6 +208,7 @@ export default function ContactPage() {
           </form>
 
           <div className="mt-12 pt-8 border-t border-border text-xs text-muted-foreground">
+            <p className="mb-3"><a className="underline" href="tel:+233544603588">{CONTACT_PHONE}</a></p>
             {CONTACT_EMAIL ? <a href={`mailto:${CONTACT_EMAIL}`} className="underline">{CONTACT_EMAIL}</a> : <p>Our contact details are being updated. Please check back soon.</p>}
           </div>
 
@@ -222,7 +224,7 @@ export default function ContactPage() {
                   How long does shipping take?
                 </AccordionTrigger>
                 <AccordionContent className="text-xs text-muted-foreground">
-                  Standard shipping takes 5-7 business days within the US. International orders typically arrive within 10-14 business days. Express shipping options are available at checkout for faster delivery.
+                  Thygracemerch arranges delivery within 48–72 hours of order confirmation. Delivery is GH₵50 within Accra or GH₵70 beyond Accra.
                 </AccordionContent>
               </AccordionItem>
 
@@ -231,7 +233,7 @@ export default function ContactPage() {
                   What is your return policy?
                 </AccordionTrigger>
                 <AccordionContent className="text-xs text-muted-foreground">
-                  We accept returns within 30 days of delivery for unworn items in original condition with tags attached. Returns are free for US customers. Please visit our Returns page to initiate a return.
+                  Contact us within 7 days of delivery for a damaged item or incorrect size. Items must be unworn and unwashed. Include your order reference and a photo so we can arrange an exchange or store credit.
                 </AccordionContent>
               </AccordionItem>
 
@@ -240,7 +242,7 @@ export default function ContactPage() {
                   How do I find my size?
                 </AccordionTrigger>
                 <AccordionContent className="text-xs text-muted-foreground">
-                  Each product page includes a detailed size guide. Our pieces are designed with a relaxed, contemporary fit. If you're between sizes, we recommend sizing down for a more fitted look or sizing up for an oversized aesthetic.
+                  Our tees are available in M, L, XL, 2XL and 3XL. Contact us if you need help choosing a size. Our pieces are designed with a relaxed, contemporary fit. If you're between sizes, we recommend sizing down for a more fitted look or sizing up for an oversized aesthetic.
                 </AccordionContent>
               </AccordionItem>
 
@@ -249,7 +251,7 @@ export default function ContactPage() {
                   How can I track my order?
                 </AccordionTrigger>
                 <AccordionContent className="text-xs text-muted-foreground">
-                  Once your order ships, you'll receive an email with tracking information. You can also log into your account to view order status and tracking details at any time.
+                  Contact us with your order reference for a delivery update. The courier or dispatch rider will call before arrival.
                 </AccordionContent>
               </AccordionItem>
 
@@ -258,7 +260,7 @@ export default function ContactPage() {
                   Do you ship internationally?
                 </AccordionTrigger>
                 <AccordionContent className="text-xs text-muted-foreground">
-                  Yes, we ship to most countries worldwide. International shipping rates and delivery times vary by destination. Please note that customers are responsible for any customs duties or import taxes.
+                  Online checkout currently supports delivery within Ghana. Contact us before ordering for delivery outside Ghana.
                 </AccordionContent>
               </AccordionItem>
 

@@ -63,6 +63,7 @@ function demoProductNode(partial: Partial<DemoProductNode> & Pick<DemoProductNod
     options,
     collections: partial.collections,
     relatedProducts: partial.relatedProducts,
+    compareAtPrice: partial.compareAtPrice,
   };
 }
 
@@ -78,26 +79,65 @@ const DEMO_PRODUCTS: ShopifyProduct[] = [
     description: "King Jesus Tee with crown artwork on the back and a minimal chest print. Available in Black, in sizes M to 3XL.",
     images: { edges: [image("/products/current/king-jesus-black-back.webp", "King Jesus Tee, Black, back"), image("/products/current/king-jesus-black-front.webp", "King Jesus Tee, Black, front")] },
     options: teeOptions(["Black"]),
-    priceRange: { minVariantPrice: { amount: "400", currencyCode: "GHS" } },
+    priceRange: { minVariantPrice: { amount: "250", currencyCode: "GHS" } },
+    compareAtPrice: { amount: "300", currencyCode: "GHS" },
   }) },
   { node: demoProductNode({
     id: "demo-word-piece", title: "WORD Piece", handle: "word-piece",
     description: "The WORD Piece features the original orange and white graphic on the back and a small chest emblem. Available in Black and White, in sizes M to 3XL.",
     images: { edges: [image("/products/current/word-black-back.webp", "WORD Piece, Black, back"), image("/products/current/word-black-front.webp", "WORD Piece, Black, front")] },
     tags: ["white-photo-pending"], options: teeOptions(["Black", "White"]),
-    priceRange: { minVariantPrice: { amount: "300", currencyCode: "GHS" } },
+    priceRange: { minVariantPrice: { amount: "250", currencyCode: "GHS" } },
+    compareAtPrice: { amount: "300", currencyCode: "GHS" },
   }) },
   { node: demoProductNode({
     id: "demo-purpose-life-tee", title: "Purpose Tee", handle: "purpose-life-tee",
     description: "Our new drop. A white tee with the Called According to His Purpose telephone artwork on the back and Romans 8 VRS 28 on the front. Available in sizes M to 3XL.",
     images: { edges: [image("/products/current/purpose-white-back.webp", "Purpose Tee, White, back"), image("/products/current/purpose-white-front.webp", "Purpose Tee, White, front")] },
     tags: ["new"], options: teeOptions(["White"]), availableForSale: true,
-    priceRange: { minVariantPrice: { amount: "400", currencyCode: "GHS" } },
+    priceRange: { minVariantPrice: { amount: "250", currencyCode: "GHS" } },
+    compareAtPrice: { amount: "300", currencyCode: "GHS" },
   }) },
 ];
 
+type ManagedVariant = { handle: string; amount: number; compare_amount: number | null; active: boolean; color: string; size: string; available: boolean };
+let managedVariants: ManagedVariant[] | null = null;
+let managedAt = 0;
+let managedPending: Promise<void> | null = null;
+async function refreshManagedCatalog() {
+  if (Date.now() - managedAt < 15000) return;
+  if (!managedPending) managedPending = (async () => {
+    try {
+      const response = await fetch('/api/store/catalog', { cache: 'no-store' });
+      if (!response.headers.get('content-type')?.includes('application/json')) return;
+      const data = await response.json();
+      if (!response.ok) throw new Error('Catalog unavailable');
+      managedVariants = data.managed ? data.variants : null;
+      managedAt = Date.now();
+    } catch {
+      // If a previously managed catalog fails, keep the images but stop offering stale stock.
+      if (managedVariants) managedVariants = managedVariants.map(row => ({ ...row, available: false }));
+    } finally { managedPending = null; }
+  })();
+  await managedPending;
+}
+function applyManaged(product: ShopifyProduct): ShopifyProduct {
+  if (!managedVariants) return product;
+  const rows = managedVariants.filter(row => row.handle === product.node.handle);
+  if (!rows.length) return { node: { ...product.node, availableForSale: false } };
+  const price = { amount: (rows[0].amount / 100).toFixed(2), currencyCode: 'GHS' };
+  return { node: { ...product.node, priceRange: { minVariantPrice: price }, availableForSale: rows.some(row => row.available),
+    compareAtPrice: rows[0].compare_amount ? { amount: (rows[0].compare_amount / 100).toFixed(2), currencyCode: 'GHS' } : undefined,
+    variants: { edges: product.node.variants.edges.map(({ node }) => {
+      const color = node.selectedOptions.find(o => o.name === 'Color')?.value;
+      const size = node.selectedOptions.find(o => o.name === 'Size')?.value;
+      return { node: { ...node, price, availableForSale: rows.some(row => row.color === color && row.size === size && row.available) } };
+    }) },
+  } };
+}
 export function getLocalProductByHandle(handle: string): ShopifyProduct["node"] | null {
-  return DEMO_PRODUCTS.find(product => product.node.handle === handle)?.node ?? null;
+  const product = DEMO_PRODUCTS.find(product => product.node.handle === handle);
+  return product ? applyManaged(product).node : null;
 }
 
 // Mapping of collection handles to product handles
@@ -129,6 +169,7 @@ export interface ShopifyProduct {
         currencyCode: string;
       };
     };
+    compareAtPrice?: { amount: string; currencyCode: string };
     images: {
       edges: Array<{
         node: {
@@ -175,6 +216,7 @@ export interface ShopifyProduct {
             id: string;
             title: string;
             handle: string;
+            compareAtPrice?: { amount: string; currencyCode: string };
             priceRange: {
               minVariantPrice: {
                 amount: string;
@@ -562,13 +604,14 @@ export function getCurrentCountry(): string | null {
 
 export async function fetchProducts(first: number = 20, query?: string, country?: string): Promise<ShopifyProduct[]> {
   if (demoModeEnabled()) {
+    await refreshManagedCatalog();
     const q = query?.toLowerCase().trim();
     const filtered = q
       ? DEMO_PRODUCTS.filter((p) =>
           [p.node.title, p.node.description, ...(p.node.tags ?? [])].some((v) => v.toLowerCase().includes(q)),
         )
       : DEMO_PRODUCTS;
-    return filtered.slice(0, first);
+    return filtered.slice(0, first).map(applyManaged);
   }
   const countryCode = country || currentCountryCode;
   const data = await storefrontApiRequest(PRODUCTS_QUERY, { first, query, country: countryCode });
@@ -579,6 +622,7 @@ export async function fetchProducts(first: number = 20, query?: string, country?
 export async function fetchProductByHandle(handle: string, country?: string): Promise<ShopifyProduct['node'] | null> {
   if (!isStorefrontProduct(handle)) return null;
   if (demoModeEnabled()) {
+    await refreshManagedCatalog();
     return getLocalProductByHandle(handle);
   }
   const countryCode = country || currentCountryCode;
@@ -598,6 +642,7 @@ export async function fetchCollections(first: number = 10): Promise<ShopifyColle
 
 export async function fetchCollectionByHandle(handle: string, first: number = 50, country?: string): Promise<{ collection: ShopifyCollection['node']; products: ShopifyProduct[] } | null> {
   if (demoModeEnabled()) {
+    await refreshManagedCatalog();
     const collection = DEMO_COLLECTIONS.find((c) => c.node.handle === handle)?.node;
     if (!collection) return null;
     
@@ -607,7 +652,7 @@ export async function fetchCollectionByHandle(handle: string, first: number = 50
     
     return {
       collection,
-      products,
+      products: products.map(applyManaged),
     };
   }
   const countryCode = country || currentCountryCode;
@@ -621,10 +666,11 @@ export async function fetchCollectionByHandle(handle: string, first: number = 50
 
 export async function searchProducts(query: string, first: number = 20, country?: string): Promise<ShopifyProduct[]> {
   if (demoModeEnabled()) {
+    await refreshManagedCatalog();
     const q = query.toLowerCase().trim();
     return DEMO_PRODUCTS.filter((p) =>
       [p.node.title, p.node.description, ...(p.node.tags ?? [])].some((v) => v.toLowerCase().includes(q)),
-    ).slice(0, first);
+    ).slice(0, first).map(applyManaged);
   }
   const countryCode = country || currentCountryCode;
   const data = await storefrontApiRequest(SEARCH_PRODUCTS_QUERY, { query: `title:*${query}*`, first, country: countryCode });
@@ -634,8 +680,9 @@ export async function searchProducts(query: string, first: number = 20, country?
 
 export async function fetchProductsByTag(tag: string, first: number = 50, country?: string): Promise<ShopifyProduct[]> {
   if (demoModeEnabled()) {
+    await refreshManagedCatalog();
     const t = tag.toLowerCase().trim();
-    return DEMO_PRODUCTS.filter((p) => (p.node.tags ?? []).some((x) => x.toLowerCase() === t)).slice(0, first);
+    return DEMO_PRODUCTS.filter((p) => (p.node.tags ?? []).some((x) => x.toLowerCase() === t)).slice(0, first).map(applyManaged);
   }
   const countryCode = country || currentCountryCode;
   const data = await storefrontApiRequest(SEARCH_PRODUCTS_QUERY, { query: `tag:${tag}`, first, country: countryCode });

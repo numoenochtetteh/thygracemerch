@@ -1,9 +1,8 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { StoreError } from './store-errors.js';
 import { getOrderStore } from './orders.js';
 
-export class CheckoutError extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
-}
+export class CheckoutError extends StoreError {}
 export function testCheckoutEnabled(env = process.env) {
   return env.VERCEL_ENV === 'preview' && /^sk_test_[A-Za-z0-9]+$/.test(env.PAYSTACK_SECRET_KEY || '');
 }
@@ -15,18 +14,18 @@ export function paymentMode(env = process.env) {
 export function checkoutState(env = process.env) {
   const mode = paymentMode(env);
   const canVerify = Boolean(mode && env.DATABASE_URL);
-  return { mode: mode || 'unavailable', canVerify, enabled: canVerify && (mode === 'test' || env.CHECKOUT_LIVE_ENABLED === 'true') };
+  return { mode: mode || 'unavailable', canVerify, enabled: canVerify && (mode === 'test' || (env.CHECKOUT_LIVE_ENABLED === 'true' && env.STOCK_CHECKOUT_ENABLED === 'true')) };
 }
 function requireCheckout(env, initializing = false) {
   const mode = paymentMode(env);
-  if (!mode || (initializing && mode === 'live' && env.CHECKOUT_LIVE_ENABLED !== 'true')) throw new CheckoutError('Online checkout is temporarily unavailable.', 503);
+  if (!mode || (initializing && mode === 'live' && (env.CHECKOUT_LIVE_ENABLED !== 'true' || env.STOCK_CHECKOUT_ENABLED !== 'true'))) throw new CheckoutError('Online checkout is temporarily unavailable.', 503);
   return { key: env.PAYSTACK_SECRET_KEY, mode, integration: mode === 'test' ? 'thygrace-preview-v1' : 'thygrace-live-v1' };
 }
 // Authoritative prices in pesewas; never use the amount submitted by a browser.
 export const catalog = {
-  'king-jesus-tee': { title: 'King Jesus Tee', amount: 40000, colors: ['Black'] },
-  'word-piece': { title: 'WORD Piece', amount: 30000, colors: ['Black', 'White'] },
-  'purpose-life-tee': { title: 'Purpose Tee', amount: 40000, colors: ['White'] },
+  'king-jesus-tee': { title: 'King Jesus Tee', amount: 25000, colors: ['Black'] },
+  'word-piece': { title: 'WORD Piece', amount: 25000, colors: ['Black', 'White'] },
+  'purpose-life-tee': { title: 'Purpose Tee', amount: 25000, colors: ['White'] },
 };
 export const deliveryZones = { accra: { label: 'Within Accra', amount: 5000 }, outside_accra: { label: 'Beyond Accra', amount: 7000 } };
 const sizes = ['M', 'L', 'XL', '2XL', '3XL'];
@@ -34,12 +33,12 @@ function text(value, label, max, min = 1) {
   if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max || /[\u0000-\u001f]/.test(value)) throw new CheckoutError(`Enter a valid ${label}.`);
   return value.trim();
 }
-export function prepareOrder(body) {
+export function prepareOrder(body, products = catalog) {
   if (!body || !Array.isArray(body.items) || !body.items.length || body.items.length > 20) throw new CheckoutError('Your cart is empty or too large.');
   let count = 0;
   const items = body.items.map(item => {
-    const product = catalog[item?.handle];
-    if (!Object.hasOwn(catalog, item?.handle || '') || !product || !product.colors.includes(item.color) || !sizes.includes(item.size)) throw new CheckoutError('A product, colour or size is unavailable.');
+    const product = products[item?.handle];
+    if (!Object.hasOwn(products, item?.handle || '') || !product || !product.colors.includes(item.color) || !sizes.includes(item.size)) throw new CheckoutError('A product, colour or size is unavailable.');
     if (!Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 10) throw new CheckoutError('Choose between 1 and 10 of each item.');
     count += item.quantity;
     return { handle: item.handle, title: product.title, color: item.color, size: item.size, quantity: item.quantity, unitAmount: product.amount };
@@ -85,8 +84,8 @@ export function json(data, status = 200) {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
 export function apiError(error) {
-  if (!(error instanceof CheckoutError)) console.error('Checkout request failed', { name: error?.name });
-  return json({ error: error instanceof CheckoutError ? error.message : 'Checkout could not be completed. Please try again.' }, error instanceof CheckoutError ? error.status : 500);
+  if (!(error instanceof StoreError)) console.error('Checkout request failed', { name: error?.name });
+  return json({ error: error instanceof StoreError ? error.message : 'Checkout could not be completed. Please try again.' }, error instanceof StoreError ? error.status : 500);
 }
 export async function readBody(request) {
   if (!request.headers.get('content-type')?.includes('application/json')) throw new CheckoutError('Send a JSON request.', 415);
@@ -104,11 +103,13 @@ export function requestOrigin(request, env = process.env) {
 export async function initializePayment(request, env = process.env, fetcher = fetch, store) {
   const { key, mode, integration } = requireCheckout(env, true);
   const origin = requestOrigin(request, env);
-  const order = prepareOrder(await readBody(request));
+  const body = await readBody(request);
+  let order = prepareOrder(body);
   const reference = `tg-${mode}-${randomUUID()}`;
   store ||= getOrderStore(env, mode);
   // Save first: a database outage must never start a payment with no order record.
-  await store.create(reference, order);
+  if (store.reserve) order = await store.reserve(reference, body, prepareOrder);
+  else await store.create(reference, order);
   const data = await paystack('/transaction/initialize', key, { method: 'POST', body: JSON.stringify({
     email: order.customer.email, amount: order.amount, currency: 'GHS', reference,
     callback_url: `${origin}/checkout/return`,
@@ -130,7 +131,7 @@ export async function reconcilePayment(reference, amount, key, store, fetcher = 
   const transactionId = data.id == null ? '' : String(data.id);
   if (status === 'paid' && !/^[0-9]{1,30}$/.test(transactionId)) throw new CheckoutError('Paystack returned an invalid transaction.', 502);
   const saved = await store.record(reference, amount, status, status === 'paid' ? transactionId : null);
-  return { status: saved.payment_status === 'paid' ? 'success' : saved.payment_status, reference, amount, currency: 'GHS', test: mode === 'test', orderSaved: true };
+  return { status: saved.payment_status === 'paid' ? 'success' : saved.payment_status, reference, amount, currency: 'GHS', test: mode === 'test', orderSaved: true, stockReview: saved.inventory_state === 'needs_review' };
 }
 export async function verifyPayment(request, env = process.env, fetcher = fetch, store) {
   const { key, mode } = requireCheckout(env);

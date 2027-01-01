@@ -1,3 +1,4 @@
+import ProductPrice from './ProductPrice';
 import { useState } from 'react';
 import './ProductImage.css';
 import { Link } from 'react-router-dom';
@@ -59,7 +60,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       <p className="text-sm mb-2 line-clamp-2 font-semibold tracking-normal normal-case">{node.title}</p>
       {colors.length > 1 && <p className="text-xs text-muted-foreground mb-2 normal-case">{colors.join(' / ')}</p>}
       <p className="text-sm font-semibold text-[#171717]">
-        {formatPrice(node.priceRange.minVariantPrice.amount, node.priceRange.minVariantPrice.currencyCode)}
+        <ProductPrice amount={node.priceRange.minVariantPrice.amount} currency={node.priceRange.minVariantPrice.currencyCode} original={node.compareAtPrice?.amount} />
       </p>
     </Link>
   );

@@ -1,3 +1,4 @@
+import ProductPrice from './ProductPrice';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import useEmblaCarousel from "embla-carousel-react";
@@ -211,7 +212,7 @@ export default function FeaturedCarousel({ collectionHandle = "frontpage" }: Fea
                       }`}
                     >
                       <p className="text-xs uppercase text-foreground">{product.node.title}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{price}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5"><ProductPrice amount={product.node.priceRange.minVariantPrice.amount} currency={product.node.priceRange.minVariantPrice.currencyCode} original={product.node.compareAtPrice?.amount} /></p>
                     </div>
                   </Link>
                 </div>
