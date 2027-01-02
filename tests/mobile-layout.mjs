@@ -9,6 +9,7 @@ export async function checkMobileLayout(browser, baseUrl) {
     const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: phone, hasTouch: phone });
     try {
       const page = await context.newPage();
+      page.setDefaultTimeout(10000);
       async function fits(label) {
         const result = await page.evaluate(() => ({
           layout: document.documentElement.clientWidth,
@@ -52,7 +53,7 @@ export async function checkMobileLayout(browser, baseUrl) {
       for (const path of ['/products', '/product/word-piece', '/cart', '/checkout']) {
         await page.goto(baseUrl + path);
         if (path === '/products') await page.locator('[data-product-handle]').first().waitFor();
-        if (path === '/product/word-piece') await page.getByRole('heading', { name: 'WORD PIECE', exact: true }).waitFor();
+        if (path === '/product/word-piece') await page.getByRole('heading', { name: /^WORD Piece$/i }).waitFor();
         await page.locator('footer').waitFor();
         await fits(path);
         await page.evaluate(() => window.scrollTo({ left: 150, top: 600, behavior: 'instant' }));
