@@ -141,8 +141,8 @@ export default function HomeCollection() {
                   ) : <span className="thy-edit__missing">Photo coming soon</span>}
                 </div>
                 <span className="thy-edit__title-row"><span className="thy-edit__name">{node.title}</span>
-                {node.options.find(option => option.name === 'Color')?.values.length > 1 && <span className="thy-edit__colors">Black / White</span>}</span>
-                {node.tags?.includes('new') && <span className="thy-edit__availability">New drop</span>}
+                {node.options.find(option => option.name === 'Color')?.values.length > 1 && <span className="thy-edit__colors">Black / White</span>}
+                {node.tags?.includes('new') && <span className="thy-edit__availability">New drop</span>}</span>
                 <ProductPrice className="thy-edit__price" amount={node.priceRange.minVariantPrice.amount} currency={node.priceRange.minVariantPrice.currencyCode} original={node.compareAtPrice?.amount} />
               </Link>
             ))}

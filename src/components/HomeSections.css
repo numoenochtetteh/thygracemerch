@@ -293,5 +293,5 @@
 @media(min-width:1001px){.thy-edit[data-product-count="3"] .thy-edit__track{grid-auto-columns:calc((100% - 2 * 24px) / 3)}}
 
 .thy-edit__title-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:13px 0 5px}
-.thy-edit__title-row .thy-edit__name,.thy-edit__title-row .thy-edit__colors{margin:0}
-.thy-edit__title-row .thy-edit__colors{white-space:nowrap}
+.thy-edit__title-row .thy-edit__name,.thy-edit__title-row .thy-edit__colors,.thy-edit__title-row .thy-edit__availability{margin:0}
+.thy-edit__title-row .thy-edit__colors,.thy-edit__title-row .thy-edit__availability{white-space:nowrap}
