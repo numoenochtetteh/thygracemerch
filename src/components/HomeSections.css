@@ -286,7 +286,7 @@
  .thy-edit__controls .thy-edit__arrow,.thy-edit__arrow svg{transition:none}
 }
 
-.thy-edit__availability{font-size:11px;color:#285c39;margin:0 0 5px}
+.thy-edit__availability{font-size:11px;color:#1f7a3a;margin:0 0 5px}
 .thy-edit__missing{padding:20px;text-align:center;line-height:1.6}
 
 .thy-edit__colors{font-size:11px;color:#687269;margin:0 0 6px}
@@ -295,3 +295,4 @@
 .thy-edit__title-row{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:13px 0 5px}
 .thy-edit__title-row .thy-edit__name,.thy-edit__title-row .thy-edit__colors,.thy-edit__title-row .thy-edit__availability{margin:0}
 .thy-edit__title-row .thy-edit__colors,.thy-edit__title-row .thy-edit__availability{white-space:nowrap}
+
