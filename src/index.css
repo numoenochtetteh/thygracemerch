@@ -210,3 +210,14 @@
 
 html{scroll-behavior:smooth;scroll-padding-top:90px}body{background:#f7f7f8}main{min-height:40vh}main .page-padding{max-width:1700px;margin-left:auto;margin-right:auto}.tg-editorial-price{font:600 13px Arial,Helvetica,sans-serif;margin-top:5px;color:#555}footer{background:#fff}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Keep iOS edge swipes and off-canvas animations inside the page viewport.
+   clip does not create a scroll container, so sticky headers keep working. */
+html {
+  overflow-x: hidden;
+  overscroll-behavior-x: none;
+}
+@supports (overflow: clip) {
+  html, body { overflow-x: clip; }
+}
+#root { min-width: 0; max-width: 100%; }

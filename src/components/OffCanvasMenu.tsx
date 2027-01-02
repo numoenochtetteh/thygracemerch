@@ -68,7 +68,7 @@ export default function OffCanvasMenu({ open, onClose, onOpenSearch }: OffCanvas
   if (!isVisible) return null;
 
   return (
-    <div className="fixed inset-0 z-[100]">
+    <div className="fixed inset-0 z-[100] overflow-hidden">
       {/* Overlay */}
       <div 
         className={`absolute inset-0 bg-foreground/20 ${isClosing ? 'animate-fade-out' : 'animate-fade-in'}`}

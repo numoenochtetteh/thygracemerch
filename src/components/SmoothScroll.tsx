@@ -12,6 +12,7 @@ export default function SmoothScroll({ children }: SmoothScrollProps) {
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const desktopPointer = window.matchMedia('(hover: hover) and (pointer: fine)');
     let frame = 0;
     const stop = () => {
       cancelAnimationFrame(frame);
@@ -21,7 +22,7 @@ export default function SmoothScroll({ children }: SmoothScrollProps) {
     const start = () => {
       stop();
       // Native anchors and wheel scrolling remain available without animation.
-      if (preference.matches) return;
+      if (preference.matches || !desktopPointer.matches) return;
       const lenis = new Lenis({
         duration: 1.2,
         easing: t => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
@@ -40,12 +41,17 @@ export default function SmoothScroll({ children }: SmoothScrollProps) {
     };
     start();
     preference.addEventListener('change', start);
-    return () => { preference.removeEventListener('change', start); stop(); };
+    desktopPointer.addEventListener('change', start);
+    return () => {
+      preference.removeEventListener('change', start);
+      desktopPointer.removeEventListener('change', start);
+      stop();
+    };
   }, []);
 
   useEffect(() => {
     if (lenisRef.current) lenisRef.current.scrollTo(0, { immediate: true });
-    else window.scrollTo({ top: 0, behavior: 'auto' });
+    else window.scrollTo({ left: 0, top: 0, behavior: 'auto' });
   }, [location.pathname]);
 
   return <>{children}</>;

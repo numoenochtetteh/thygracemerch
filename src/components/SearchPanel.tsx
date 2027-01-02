@@ -92,7 +92,7 @@ export default function SearchPanel({ open, onClose }: SearchPanelProps) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder=""
-              className="flex-1 bg-transparent outline-none text-lg"
+              className="min-w-0 flex-1 bg-transparent outline-none text-lg"
             />
             {loading && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
           </div>
